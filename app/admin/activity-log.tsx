@@ -15,6 +15,10 @@ const ACTIONS: Record<string, string> = {
   "response.status": "changed a response's status",
   "response.delete": "deleted a response",
   "responses.export": "exported responses",
+  "responses.bulk": "updated responses in bulk",
+  "response.contact": "changed an outreach stage",
+  "response.withdraw": "withdrew their application",
+  "backup.download": "downloaded a backup",
 };
 
 export function ActivityLog() {

@@ -226,6 +226,7 @@ function NewFormDialog({ open, forms, onClose, onCreated }: { open: boolean; for
           <Label htmlFor="new-from">Start from</Label>
           <select id="new-from" className={adminInput} value={from} onChange={(e) => setFrom(e.target.value)}>
             <option value="volunteer">Volunteering form template (2026/27)</option>
+            <option value="contact">Contact page form (use the link name &quot;contact&quot;)</option>
             <option value="blank">Blank form</option>
             {forms.length > 0 && (
               <optgroup label="Copy an existing form">

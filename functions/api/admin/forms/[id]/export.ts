@@ -20,7 +20,7 @@ export const onRequestGet = async ({ env, params, request, data }: AdminContext)
     const rows = status ? responses.filter((r) => r.status === status) : responses;
     const columns = responseColumns(form.definition, versions);
 
-    const header = ["Submitted at", "Status", "Notes", ...columns.map((c) => c.label)];
+    const header = ["Submitted at", "Status", "Contact", "Notes", ...columns.map((c) => c.label)];
     const lines = [header.map(cell).join(",")];
     for (const response of [...rows].reverse()) {
       const values = columns.map((column) => {
@@ -29,7 +29,7 @@ export const onRequestGet = async ({ env, params, request, data }: AdminContext)
         const answer = response.answers[column.id];
         return Array.isArray(answer) ? answer.join("; ") : (answer ?? "");
       });
-      lines.push([response.createdAt, response.status, response.notes, ...values].map((v) => cell(String(v))).join(","));
+      lines.push([response.createdAt, response.status, response.contactStatus, response.notes, ...values].map((v) => cell(String(v))).join(","));
     }
 
     await audit(env.DB, data.email, "responses.export", form.id, status ?? "all").run();

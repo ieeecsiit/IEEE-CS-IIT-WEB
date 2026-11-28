@@ -133,6 +133,26 @@ edit forms, open and close them, and review responses at `/admin`.
 When one form is open, `/volunteer` shows it directly; with several, it lists them. Each form also has
 its own link, `/volunteer?f=<link-name>`.
 
+More of what the forms do:
+
+- **Privacy notice:** each form can show a notice with a required "I agree" box (the standard text is
+  one click away in the editor). The time of consent is stored with the response.
+- **Applicants can change or withdraw their response.** After submitting they get a private link
+  (`/volunteer?f=…#edit=…`, also remembered on their device). While the form is open they can edit
+  answers and replace files; they can always withdraw, which deletes the response and its files.
+  Only a hash of the link's secret is stored.
+- **Photos are shrunk in the browser** to at most 2400px before upload. iPhones send JPEG instead of
+  HEIC because the file picker doesn't list HEIC; HEIC files that still arrive are accepted.
+- **Outreach tracking:** besides the selection status, each response has an outreach stage
+  (Not contacted / Contacted / Replied / Done). Tick rows to change many at once.
+- **Google Contacts export:** exports the shown or ticked people as a CSV for contacts.google.com →
+  Import, with the phone in international form, labels for the form and each team, and the other
+  answers in Notes.
+- **Email alerts:** every 5 minutes, new and changed responses are emailed to the form's "Email new
+  responses to" addresses (see the cron worker below).
+- **Contact page:** `/contact` uses a form with the link name `contact` (create it from the "Contact
+  page form" template). Messages show up in the admin panel like any other responses.
+
 ### How it fits together
 
 | Piece | What it is |
@@ -142,6 +162,8 @@ its own link, `/volunteer?f=<link-name>`.
 | D1 database `ieee-cs-forms` (binding `DB`) | Forms, form versions, responses, activity log |
 | R2 bucket `ieee-cs-form-uploads` (binding `FILES`) | Uploaded files. Private; only served to admins |
 | Cloudflare Access | Google sign-in in front of `/admin` and `/api/admin` |
+| `workers/forms-cron` | Scheduled Worker: email alerts every 5 minutes, nightly backup to R2 at 02:00 |
+| `scripts/test-forms-api.mjs` | End-to-end tests for the API (`npm run test:api` against `npm run dev:api`) |
 
 ### One-time setup (Cloudflare dashboard + terminal)
 
@@ -168,6 +190,14 @@ its own link, `/volunteer?f=<link-name>`.
    - Optional: Turnstile bot check: create a widget under **Turnstile**, set
      `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (variable) and `TURNSTILE_SECRET_KEY` (secret)
 4. Deploy, open `/admin`, sign in, create the form from the template, review it, and press **Open**.
+5. **Email alerts and backups.** Turn on **Email Routing** for `csieeeiit.cloud` (Cloudflare dashboard →
+   the domain → Email → Email Routing), then add each alert recipient under **Destination addresses**;
+   each person gets a verification email and must click the link. Then deploy the scheduled worker:
+   `npm run deploy:cron`. Alerts are sent from `forms@csieeeiit.cloud`.
+6. **Spam protection.** The Turnstile site key is in `app/_components/forms/turnstile.tsx`. Add the
+   widget's secret as a Pages **secret** named `TURNSTILE_SECRET_KEY` (Settings → Variables and
+   Secrets → Add → Secret); until it's set, the API skips the check. A rate-limiting rule on
+   `/api/forms/` (Security → WAF → Rate limiting rules) stops floods.
 
 The admin API checks the Access token itself as well. If Access is not set up, or the variables are
 missing, the admin API refuses every request instead of being open.
@@ -182,9 +212,20 @@ npm run dev                       # the site on http://localhost:3000 (proxies /
 ```
 
 Then open http://localhost:3000/admin. Local data lives in `.wrangler/` and never touches production.
+Run `npm run test:api` (with `dev:api` running) to check submitting, editing, withdrawing, file checks,
+the admin endpoints and backups; it creates and deletes its own test form.
+
+New database changes go in `migrations/` (numbered SQL files). Apply them to production with
+`npm run db:migrate:remote` **before** pushing code that needs them.
 
 ### Backups
 
-D1 keeps point-in-time history (7 days on the free plan, 30 on paid) (`npx wrangler d1 time-travel restore ieee-cs-forms`). For
-an offline copy, export the database with `npx wrangler d1 export ieee-cs-forms --remote --output backup.sql`
-or use **Export CSV** per form in the admin panel.
+- **Nightly:** the scheduled worker saves every table as JSON to R2 (`backups/YYYY-MM-DD.json`, 90
+  days kept). Download them from **Backups** in the admin panel, which also has **Download backup**
+  for a copy right now.
+- **Point in time:** D1 keeps 7 days of history on the free plan
+  (`npx wrangler d1 time-travel restore ieee-cs-forms --timestamp=<time>`).
+- **Per form:** **Export CSV** and **Google Contacts** in the responses view.
+
+Backups hold personal data: keep downloaded copies somewhere private. Uploaded files (photos, CVs)
+stay in R2 and aren't inside the JSON backups.

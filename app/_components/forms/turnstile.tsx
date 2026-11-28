@@ -2,8 +2,13 @@
 
 import { useEffect, useRef } from "react";
 
-/** Cloudflare Turnstile site key. When unset (e.g. local development), no challenge is shown. */
-export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+/**
+ * Cloudflare Turnstile site key (public by design). Widget "IEEE CS website forms", allowed on
+ * csieeeiit.cloud. Only used in production builds: the widget refuses other hostnames, so local
+ * development runs without it (the API skips the check when TURNSTILE_SECRET_KEY isn't set).
+ */
+export const TURNSTILE_SITE_KEY =
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? (process.env.NODE_ENV === "production" ? "0x4AAAAAAGXSyCSv2sY-g_iA" : "");
 
 type TurnstileApi = {
   render: (element: HTMLElement, options: Record<string, unknown>) => string;
@@ -34,12 +39,14 @@ function loadScript() {
 }
 
 /** Invisible-when-possible bot check. `resetKey` changes force a fresh token (tokens are single use). */
-export function Turnstile({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {
+export function Turnstile({ onToken, onError, resetKey }: { onToken: (token: string) => void; onError?: () => void; resetKey: number }) {
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const callback = useRef(onToken);
+  const failed = useRef(onError);
   useEffect(() => {
     callback.current = onToken;
+    failed.current = onError;
   });
 
   useEffect(() => {
@@ -53,10 +60,16 @@ export function Turnstile({ onToken, resetKey }: { onToken: (token: string) => v
           appearance: "interaction-only",
           callback: (token: string) => callback.current(token),
           "expired-callback": () => callback.current(""),
-          "error-callback": () => callback.current(""),
+          "error-callback": () => {
+            callback.current("");
+            failed.current?.();
+          },
         });
       })
-      .catch(() => callback.current(""));
+      .catch(() => {
+        callback.current("");
+        failed.current?.();
+      });
     return () => {
       cancelled = true;
       if (widget.current) window.turnstile?.remove(widget.current);

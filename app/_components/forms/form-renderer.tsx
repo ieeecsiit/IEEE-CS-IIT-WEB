@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef } from "react";
 import {
   allFields,
   FILE_KIND_ACCEPT,
@@ -22,7 +22,16 @@ export type FormRendererProps = {
   onAnswer: (fieldId: string, value: AnswerValue) => void;
   onFile: (fieldId: string, file: File | null) => void;
   disabled?: boolean;
+  /** Files already stored (when an applicant edits their response). */
+  existingFiles?: Record<string, { name: string; size: number }>;
+  /** File questions whose file is still being prepared (photo shrinking). */
+  pendingFiles?: Record<string, boolean>;
 };
+
+const FileExtras = createContext<{ existing: Record<string, { name: string; size: number }>; pending: Record<string, boolean> }>({
+  existing: {},
+  pending: {},
+});
 
 export const inputClass =
   "block w-full rounded-xl border border-line bg-white px-4 py-3.5 text-base leading-6 font-normal text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:bg-black/[0.03] aria-[invalid=true]:border-red-500";
@@ -35,9 +44,10 @@ export function formatBytes(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function FormRenderer({ definition, answers, files, errors, onAnswer, onFile, disabled }: FormRendererProps) {
+export function FormRenderer({ definition, answers, files, errors, onAnswer, onFile, disabled, existingFiles, pendingFiles }: FormRendererProps) {
   const fields = allFields(definition);
   return (
+    <FileExtras.Provider value={{ existing: existingFiles ?? {}, pending: pendingFiles ?? {} }}>
     <div className="flex flex-col gap-12">
       {definition.sections.map((section) => {
         const visible = section.fields.filter((field) => isVisible(field, fields, answers));
@@ -66,6 +76,7 @@ export function FormRenderer({ definition, answers, files, errors, onAnswer, onF
         );
       })}
     </div>
+    </FileExtras.Provider>
   );
 }
 
@@ -287,6 +298,9 @@ function FileInput({
     [file],
   );
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const extras = useContext(FileExtras);
+  const existing = extras.existing[field.id];
+  const pending = extras.pending[field.id];
 
   return (
     <div
@@ -308,7 +322,12 @@ function FileInput({
           event.target.value = "";
         }}
       />
-      {file ? (
+      {pending ? (
+        <span className="flex items-center gap-3 py-2 pl-1 text-[15px] font-light text-ink/70">
+          <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-ember border-r-transparent" />
+          Preparing your file…
+        </span>
+      ) : file ? (
         <>
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -337,6 +356,24 @@ function FileInput({
             className="cursor-pointer rounded-full px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
           >
             Remove
+          </button>
+        </>
+      ) : existing ? (
+        <>
+          <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-emerald-50 text-lg text-emerald-700" aria-hidden>
+            ✓
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base leading-snug font-normal text-ink">{existing.name}</span>
+            <span className="block text-sm leading-snug font-light text-ink/55">Already uploaded · {formatBytes(existing.size)}</span>
+          </span>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => input.current?.click()}
+            className="cursor-pointer rounded-full px-3 py-2 text-sm font-medium text-ink/70 hover:bg-black/5"
+          >
+            Replace
           </button>
         </>
       ) : (

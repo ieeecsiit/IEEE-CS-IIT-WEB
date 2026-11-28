@@ -1,7 +1,7 @@
 import type { AdminContext } from "../../../_lib/env";
 import { errorResponse, HttpError, json, now, readJson } from "../../../_lib/http";
 import { audit, formFromRow, getFormRow, type FormRow } from "../../../_lib/forms-db";
-import { blankForm, isValidSlug, sanitizeDefinition, volunteerTemplate, type FormDefinition } from "../../../../shared/forms";
+import { blankForm, contactTemplate, isValidSlug, sanitizeDefinition, volunteerTemplate, type FormDefinition } from "../../../../shared/forms";
 
 /** GET /api/admin/forms: every form, with response counts by status. */
 export const onRequestGet = async ({ env }: AdminContext) => {
@@ -41,7 +41,7 @@ export const onRequestGet = async ({ env }: AdminContext) => {
   }
 };
 
-/** POST /api/admin/forms { slug, from: "volunteer" | "blank" | <form id to copy> } */
+/** POST /api/admin/forms { slug, from: "volunteer" | "contact" | "blank" | <form id to copy> } */
 export const onRequestPost = async ({ env, request, data }: AdminContext) => {
   try {
     const body = await readJson<{ slug?: string; from?: string; title?: string }>(request);
@@ -50,6 +50,7 @@ export const onRequestPost = async ({ env, request, data }: AdminContext) => {
 
     let definition: FormDefinition;
     if (body.from === "volunteer") definition = volunteerTemplate();
+    else if (body.from === "contact") definition = contactTemplate();
     else if (!body.from || body.from === "blank") definition = blankForm();
     else definition = formFromRow(await getFormRow(env.DB, body.from)).definition;
     if (body.title?.trim()) definition.settings.title = body.title.trim();

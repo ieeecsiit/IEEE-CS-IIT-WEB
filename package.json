@@ -7,10 +7,12 @@
     "dev:api": "wrangler pages dev public --port 8788",
     "db:migrate:local": "wrangler d1 migrations apply ieee-cs-forms --local",
     "db:migrate:remote": "wrangler d1 migrations apply ieee-cs-forms --remote",
-    "build": "next build",
-    "typecheck": "tsc --noEmit && tsc -p functions/tsconfig.json",
+    "build": "next build && node scripts/fix-export-prefetch.mjs",
+    "typecheck": "tsc --noEmit && tsc -p functions/tsconfig.json && tsc -p workers/forms-cron/tsconfig.json",
     "lint": "eslint",
-    "images": "node scripts/optimize-images.mjs"
+    "images": "node scripts/optimize-images.mjs",
+    "deploy:cron": "wrangler deploy --config workers/forms-cron/wrangler.toml",
+    "test:api": "node scripts/test-forms-api.mjs"
   },
   "dependencies": {
     "animejs": "^4.5.0",

@@ -5,6 +5,7 @@ import { FormRenderer } from "@/app/_components/forms/form-renderer";
 import { RichText } from "@/app/_components/forms/rich-text";
 import {
   allFields,
+  DEFAULT_PRIVACY_NOTICE,
   FIELD_TYPE_LABELS,
   FIELD_TYPES,
   FILE_KIND_LABELS,
@@ -41,6 +42,7 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [notifyText, setNotifyText] = useState("");
   const [showPreview, setShowPreview] = useState(true);
   const [toggling, setToggling] = useState(false);
 
@@ -51,6 +53,7 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
           const next = { slug: form.slug, definition: form.definition };
           setForm(form);
           setDraft(next);
+          setNotifyText(form.definition.settings.notifyEmails.join("\n"));
           setSaved(JSON.stringify(next));
           setSaveError("");
           setLoadError("");
@@ -96,6 +99,7 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
       const next = { slug: updated.slug, definition: updated.definition };
       setForm(updated);
       setDraft(next);
+      setNotifyText(updated.definition.settings.notifyEmails.join("\n"));
       setSaved(JSON.stringify(next));
       toast(updated.isOpen ? "Saved. The live form is updated." : "Saved.");
     } catch (e) {
@@ -217,7 +221,11 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
               {form.isOpen ? "Close form" : "Open form"}
             </Button>
             {dirty && (
-              <Button size="sm" variant="ghost" onClick={() => setDraft(JSON.parse(saved))}>
+              <Button size="sm" variant="ghost" onClick={() => {
+                const restored = JSON.parse(saved) as Draft;
+                setDraft(restored);
+                setNotifyText(restored.definition.settings.notifyEmails.join("\n"));
+              }}>
                 Discard
               </Button>
             )}
@@ -318,6 +326,61 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
                     ))}
                 </select>
               </div>
+            </div>
+
+            <div className="grid gap-3 rounded-lg bg-black/[0.025] p-4">
+              <Toggle
+                checked={settings.listed}
+                onChange={(v) => update((d) => void (d.settings.listed = v))}
+                label="Show on the /volunteer page"
+                hint="Turn off for forms you only share by link, like the Contact form."
+              />
+              <Toggle
+                checked={settings.allowEdits}
+                onChange={(v) => update((d) => void (d.settings.allowEdits = v))}
+                label="Let people change or withdraw their response"
+                hint="They get a private link after submitting. Changes are possible while the form is open; withdrawing always works."
+              />
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-end justify-between gap-3">
+                <Label htmlFor="privacy" hint="Shown above the submit button with a required &ldquo;I agree&rdquo; box. Leave empty for none.">
+                  Privacy notice
+                </Label>
+                {settings.privacyNotice !== DEFAULT_PRIVACY_NOTICE && (
+                  <Button size="sm" variant="ghost" onClick={() => update((d) => void (d.settings.privacyNotice = DEFAULT_PRIVACY_NOTICE))}>
+                    Use the standard notice
+                  </Button>
+                )}
+              </div>
+              <textarea
+                id="privacy"
+                rows={4}
+                className={`${adminInput} resize-y`}
+                value={settings.privacyNotice}
+                onChange={(e) => update((d) => void (d.settings.privacyNotice = e.target.value))}
+              />
+            </div>
+
+            <div>
+              <Label
+                htmlFor="notify"
+                hint="One per line. Each address must be verified once in Cloudflare (Email Routing → Destination addresses), or it gets nothing."
+              >
+                Email new responses to
+              </Label>
+              <textarea
+                id="notify"
+                rows={3}
+                className={`${adminInput} resize-y font-mono text-[13px]`}
+                placeholder="ieeecs@iit.ac.lk"
+                value={notifyText}
+                onChange={(e) => {
+                  setNotifyText(e.target.value);
+                  update((d) => void (d.settings.notifyEmails = e.target.value.split(/[\n,]/).map((x) => x.trim()).filter(Boolean)));
+                }}
+              />
             </div>
           </Card>
 
@@ -738,5 +801,17 @@ function FieldEditor({ field, expanded, onToggle, earlierChoiceFields, onChange,
         </div>
       )}
     </div>
+  );
+}
+
+function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-ember)]" />
+      <span>
+        <span className="font-medium text-ink">{label}</span>
+        {hint && <span className="mt-0.5 block text-[13px] text-ink/55">{hint}</span>}
+      </span>
+    </label>
   );
 }

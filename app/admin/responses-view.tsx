@@ -1,14 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { fieldsForVersion, isChoice, OTHER_PREFIX, responseColumns, type FormDefinition, type FormField } from "@/shared/forms";
+import {
+  CONTACT_STAGE_LABELS,
+  CONTACT_STAGES,
+  fieldsForVersion,
+  identityFields,
+  isChoice,
+  OTHER_PREFIX,
+  responseColumns,
+  type ContactStage,
+  type FormDefinition,
+  type FormField,
+} from "@/shared/forms";
+import { downloadText, googleContactsCsv } from "./_lib/google-contacts";
 import type { Navigate } from "./admin-app";
 import { FormStatusBadge, publicFormUrl } from "./forms-list";
 import { api, fileUrl, formatDate, STATUS_LABELS, STATUSES, timeAgo, type AdminForm, type AdminResponse, type ResponseStatus } from "./_lib/api";
 import { adminInput, Badge, Button, Card, Spinner, STATUS_TONES, useUi } from "./_components/ui";
 import { formatBytes } from "@/app/_components/forms/form-renderer";
 
-type Data = { form: AdminForm; versions: Record<number, FormDefinition>; responses: AdminResponse[] };
+type Data = { form: AdminForm; versions: Record<number, FormDefinition>; responses: AdminResponse[]; withdrawn: number };
+
+const CONTACT_TONES = { not_contacted: "neutral", contacted: "blue", replied: "amber", done: "green" } as const;
 
 const answerText = (value: string | string[] | undefined) => (Array.isArray(value) ? value.join(", ") : (value ?? ""));
 
@@ -23,6 +37,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
   const [filterValue, setFilterValue] = useState("");
   const [breakdownField, setBreakdownField] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [contactFilter, setContactFilter] = useState<ContactStage | "all">("all");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = useCallback(
     () =>
@@ -50,8 +67,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
 
   const columns = data ? responseColumns(data.form.definition, data.versions) : [];
   const choiceColumns = columns.filter((c) => isChoice(c.type));
-  const nameColumn = columns.find((c) => c.type === "short_text");
-  const emailColumn = columns.find((c) => c.type === "email");
+  const identity = identityFields(columns);
+  const nameColumn = identity.name;
+  const emailColumn = identity.email;
   const highlightColumn = choiceColumns.find((c) => c.type === "multi_choice") ?? choiceColumns[0];
   const breakdown = choiceColumns.find((c) => c.id === breakdownField) ?? highlightColumn;
   const filterColumn = choiceColumns.find((c) => c.id === filterField);
@@ -67,6 +85,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
     const query = search.trim().toLowerCase();
     return data.responses.filter((r) => {
       if (status !== "all" && r.status !== status) return false;
+      if (contactFilter !== "all" && r.contactStatus !== contactFilter) return false;
       if (filterColumn && filterValue) {
         const answer = r.answers[filterColumn.id];
         const values = Array.isArray(answer) ? answer : answer ? [answer] : [];
@@ -97,6 +116,51 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
   const replace = (response: AdminResponse) =>
     setData((d) => (d ? { ...d, responses: d.responses.map((r) => (r.id === response.id ? response : r)) } : d));
   const remove = (id: string) => setData((d) => (d ? { ...d, responses: d.responses.filter((r) => r.id !== id) } : d));
+
+  const contactCounts: Record<string, number> = {};
+  for (const r of data?.responses ?? []) contactCounts[r.contactStatus] = (contactCounts[r.contactStatus] ?? 0) + 1;
+
+  const pickedVisible = filtered.filter((r) => picked.has(r.id));
+  const allPicked = filtered.length > 0 && pickedVisible.length === filtered.length;
+  const togglePick = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  async function bulk(change: { status?: ResponseStatus; contactStatus?: ContactStage }) {
+    if (!data || pickedVisible.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const ids = pickedVisible.map((r) => r.id);
+      const { changed } = await api<{ changed: number }>(`/forms/${data.form.id}/bulk`, { method: "POST", body: { ids, ...change } });
+      setData((d) =>
+        d
+          ? {
+              ...d,
+              responses: d.responses.map((r) =>
+                ids.includes(r.id) ? { ...r, status: change.status ?? r.status, contactStatus: change.contactStatus ?? r.contactStatus } : r,
+              ),
+            }
+          : d,
+      );
+      toast(`Updated ${changed} ${changed === 1 ? "response" : "responses"}`);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  function exportContacts(rows: AdminResponse[]) {
+    if (!data || rows.length === 0) return;
+    const teamColumn = choiceColumns.find((c) => c.type === "multi_choice" && /team/i.test(c.label));
+    const csv = googleContactsCsv(data.form.definition.settings.title, columns, rows, teamColumn);
+    downloadText(`${data.form.slug}-google-contacts-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    toast(`Exported ${rows.length} ${rows.length === 1 ? "contact" : "contacts"}. Import the file at contacts.google.com, then Import.`);
+  }
 
   if (error && !data) {
     return (
@@ -140,6 +204,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
           <a href={exportHref} className="inline-flex h-8 items-center rounded-lg bg-white px-3 text-[13px] font-medium ring-1 ring-black/12 hover:bg-black/[0.03]">
             Export CSV{status !== "all" ? ` (${STATUS_LABELS[status]})` : ""}
           </a>
+          <Button size="sm" onClick={() => exportContacts(filtered)} disabled={filtered.length === 0} title="A file for contacts.google.com: Import">
+            Google Contacts ({filtered.length})
+          </Button>
           <Button size="sm" variant="primary" onClick={() => navigate({ form: form.id, tab: "edit" })}>
             Edit form
           </Button>
@@ -161,6 +228,69 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
           </button>
         ))}
       </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[12px] font-medium tracking-wide text-ink/45 uppercase">Outreach</span>
+        {(["all", ...CONTACT_STAGES] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setContactFilter(c)}
+            className={`cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+              contactFilter === c ? "bg-ink text-white" : "bg-white text-ink/60 ring-1 ring-black/10 hover:text-ink"
+            }`}
+          >
+            {c === "all" ? "Any" : CONTACT_STAGE_LABELS[c]}
+            {c !== "all" && <span className="ml-1 tabular-nums opacity-60">{contactCounts[c] ?? 0}</span>}
+          </button>
+        ))}
+        {data.withdrawn > 0 && <span className="ml-auto text-[12px] text-ink/45">{data.withdrawn} withdrawn by applicants</span>}
+      </div>
+
+      {pickedVisible.length > 0 && (
+        <div className="sticky top-14 z-30 mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-white shadow-lg">
+          <span className="text-sm font-medium">{pickedVisible.length} selected</span>
+          <select
+            aria-label="Set status"
+            disabled={bulkBusy}
+            value=""
+            onChange={(e) => e.target.value && bulk({ status: e.target.value as ResponseStatus })}
+            className="h-8 rounded-lg bg-white/10 px-2 text-[13px] text-white outline-none [&>option]:text-ink"
+          >
+            <option value="">Set status…</option>
+            {STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {STATUS_LABELS[st]}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Set outreach stage"
+            disabled={bulkBusy}
+            value=""
+            onChange={(e) => e.target.value && bulk({ contactStatus: e.target.value as ContactStage })}
+            className="h-8 rounded-lg bg-white/10 px-2 text-[13px] text-white outline-none [&>option]:text-ink"
+          >
+            <option value="">Set outreach…</option>
+            {CONTACT_STAGES.map((c) => (
+              <option key={c} value={c}>
+                {CONTACT_STAGE_LABELS[c]}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => exportContacts(pickedVisible)}
+            className="h-8 cursor-pointer rounded-lg bg-white/10 px-3 text-[13px] font-medium hover:bg-white/20"
+          >
+            Export to Google Contacts
+          </button>
+          {bulkBusy && <Spinner />}
+          <button type="button" onClick={() => setPicked(new Set())} className="ml-auto cursor-pointer text-[13px] text-white/70 hover:text-white">
+            Clear
+          </button>
+        </div>
+      )}
 
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
@@ -215,11 +345,21 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-black/[0.08] text-[12px] tracking-wide text-ink/50 uppercase">
+                    <th className="w-10 py-2.5 pl-4">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all shown"
+                        checked={allPicked}
+                        onChange={() => setPicked(allPicked ? new Set() : new Set(filtered.map((r) => r.id)))}
+                        className="size-4 cursor-pointer accent-[var(--color-ember)]"
+                      />
+                    </th>
                     <th className="px-4 py-2.5 font-medium">{nameColumn?.label ?? "Response"}</th>
                     {emailColumn && <th className="px-4 py-2.5 font-medium max-md:hidden">{emailColumn.label}</th>}
                     {highlightColumn && <th className="px-4 py-2.5 font-medium max-xl:hidden">{highlightColumn.label}</th>}
                     <th className="px-4 py-2.5 font-medium">Submitted</th>
                     <th className="px-4 py-2.5 font-medium">Status</th>
+                    <th className="px-4 py-2.5 font-medium max-sm:hidden">Outreach</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -229,11 +369,25 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
                       onClick={() => setSelected(r.id)}
                       className={`cursor-pointer border-b border-black/[0.05] last:border-0 hover:bg-glow/30 ${selected === r.id ? "bg-glow/40" : ""}`}
                     >
+                      <td className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label="Select"
+                          checked={picked.has(r.id)}
+                          onChange={() => togglePick(r.id)}
+                          className="size-4 cursor-pointer accent-[var(--color-ember)]"
+                        />
+                      </td>
                       <td className="px-4 py-3">
                         <button type="button" className="cursor-pointer text-left font-medium" onClick={() => setSelected(r.id)}>
                           {(nameColumn && answerText(r.answers[nameColumn.id])) || "(no name)"}
                         </button>
                         {r.notes && <span className="ml-2 text-[12px] text-ink/40" title={r.notes}>📝</span>}
+                        {r.editedAt && (
+                          <span className="ml-2 text-[11px] font-medium text-amber-700" title={`Changed by the applicant ${formatDate(r.editedAt)}`}>
+                            edited
+                          </span>
+                        )}
                       </td>
                       {emailColumn && <td className="px-4 py-3 text-ink/70 max-md:hidden">{answerText(r.answers[emailColumn.id])}</td>}
                       {highlightColumn && (
@@ -245,6 +399,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
                       <td className="px-4 py-3">
                         <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                       </td>
+                      <td className="px-4 py-3 max-sm:hidden">
+                        <Badge tone={CONTACT_TONES[r.contactStatus]}>{CONTACT_STAGE_LABELS[r.contactStatus]}</Badge>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -252,7 +409,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
             )}
           </Card>
           <p className="mt-2 text-[12px] text-ink/45">
-            Showing {filtered.length} of {data.responses.length}
+            Showing {filtered.length} of {data.responses.length}. Tick rows to change many at once.
           </p>
         </div>
 
@@ -349,12 +506,18 @@ function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, onPrev, onNext]);
 
-  async function patch(body: { status?: ResponseStatus; notes?: string }) {
+  async function patch(body: { status?: ResponseStatus; contactStatus?: ContactStage; notes?: string }) {
     setBusy(true);
     try {
       const { response: updated } = await api<{ response: AdminResponse }>(`/responses/${response.id}`, { method: "PATCH", body });
       onChanged(updated);
-      toast(body.status ? `Marked ${STATUS_LABELS[body.status].toLowerCase()}` : "Notes saved");
+      toast(
+        body.status
+          ? `Marked ${STATUS_LABELS[body.status].toLowerCase()}`
+          : body.contactStatus
+            ? `Outreach: ${CONTACT_STAGE_LABELS[body.contactStatus].toLowerCase()}`
+            : "Notes saved",
+      );
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -412,8 +575,26 @@ function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext
             ))}
           </div>
 
+          <div className="mb-5 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[12px] font-medium text-ink/45">Outreach</span>
+            {CONTACT_STAGES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                disabled={busy}
+                onClick={() => c !== response.contactStatus && patch({ contactStatus: c })}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 transition-colors disabled:opacity-60 ${
+                  response.contactStatus === c ? "bg-sky-700 text-white ring-sky-700" : "bg-white text-ink/60 ring-black/10 hover:text-ink"
+                }`}
+              >
+                {CONTACT_STAGE_LABELS[c]}
+              </button>
+            ))}
+          </div>
+
           <p className="m-0 mb-5 text-[12px] text-ink/45">
             Submitted {formatDate(response.createdAt)} · form v{response.formVersion}
+            {response.editedAt && ` · changed by the applicant ${formatDate(response.editedAt)}`}
             {response.updatedBy && ` · last changed by ${response.updatedBy}`}
           </p>
 

@@ -1,60 +1,89 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { FormFiller, type LoadedForm } from "@/app/_components/forms/form-filler";
+import type { FormDefinition } from "@/shared/forms";
 
-const GOOGLE_FORM_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSca4K50sO2CYZTQMBXNUfQnhrwmttF_MDgH_XxDOueZYvAlpg/formResponse";
+/** The slug of the Contact form in the admin panel. Messages arrive there as responses. */
+const CONTACT_FORM = "contact";
 
-// Maps each input to its Google Form entry id.
-const fields = [
-  { name: "entry.1111111111", placeholder: "Name *", type: "text", required: true },
-  { name: "entry.2222222222", placeholder: "Last Name *", type: "text", required: true },
-  { name: "entry.3333333333", placeholder: "Email Address *", type: "email", required: true },
-  { name: "entry.4444444444", placeholder: "Phone Number", type: "tel", required: false },
-] as const;
+type State =
+  | { phase: "loading" }
+  | { phase: "form"; form: LoadedForm }
+  | { phase: "sent"; message: string }
+  | { phase: "unavailable"; message?: string };
 
-const inputClass =
-  "block w-full min-h-[50px] rounded-[5px] border border-line bg-white px-5 pt-[25px] pb-5 text-xl leading-5 font-normal text-black outline-none placeholder:text-black focus:border-brand";
+async function load(): Promise<State> {
+  try {
+    const response = await fetch(`/api/forms/${CONTACT_FORM}`, { cache: "no-store" });
+    if (!response.ok) return { phase: "unavailable" };
+    const data = (await response.json()) as
+      | { accepting: true; slug: string; version: number; definition: FormDefinition }
+      | { accepting: false; closedMessage: string };
+    if (!data.accepting) return { phase: "unavailable", message: data.closedMessage };
+    return { phase: "form", form: { slug: data.slug, version: data.version, definition: data.definition } };
+  } catch {
+    return { phase: "unavailable" };
+  }
+}
 
 export function ContactForm() {
-  const [sending, setSending] = useState(false);
+  const [state, setState] = useState<State>({ phase: "loading" });
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setSending(true);
-    try {
-      await fetch(GOOGLE_FORM_URL, { method: "POST", mode: "no-cors", body: new FormData(form) });
-      alert("Thank you! Your message has been sent.");
-      form.reset();
-    } finally {
-      setSending(false);
-    }
-  }
+  useEffect(() => {
+    let active = true;
+    void load().then((next) => active && setState(next));
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  return (
-    <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-2 gap-5 max-xs:grid-cols-1">
-        {fields.map((field) => (
-          <input key={field.name} maxLength={256} aria-label={field.placeholder} className={inputClass} {...field} />
-        ))}
-        <textarea
-          name="entry.5555555555"
-          placeholder="Message *"
-          aria-label="Message *"
-          required
-          maxLength={256}
-          rows={4}
-          className={`${inputClass} col-span-2 resize-y max-xs:col-span-1`}
+  switch (state.phase) {
+    case "loading":
+      return (
+        <div aria-busy="true" className="grid animate-pulse gap-5">
+          <div className="h-14 rounded-xl bg-black/5" />
+          <div className="h-14 rounded-xl bg-black/5" />
+          <div className="h-32 rounded-xl bg-black/5" />
+        </div>
+      );
+    case "unavailable":
+      // Never leave visitors without a way to reach us.
+      return (
+        <p className="m-0 rounded-2xl bg-glow/45 p-6 text-lg leading-relaxed font-light text-ink">
+          {state.message || "The contact form isn't available right now."} Email us at{" "}
+          <a href="mailto:ieeecs@iit.ac.lk" className="font-normal underline decoration-brand decoration-2 underline-offset-4">
+            ieeecs@iit.ac.lk
+          </a>{" "}
+          and we&apos;ll get back to you.
+        </p>
+      );
+    case "sent":
+      return (
+        <div role="status" className="rounded-2xl bg-glow/45 p-6">
+          <p className="m-0 text-2xl leading-tight font-medium text-ink">Message sent ✓</p>
+          <p className="m-0 mt-2 text-lg leading-relaxed font-light text-ink/75">{state.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setState({ phase: "loading" });
+              void load().then(setState);
+            }}
+            className="mt-5 cursor-pointer text-base font-medium text-ink underline decoration-brand decoration-2 underline-offset-[6px]"
+          >
+            Send another message
+          </button>
+        </div>
+      );
+    case "form":
+      return (
+        <FormFiller
+          key={state.form.version}
+          form={state.form}
+          submitLabel="Send message"
+          onDone={(result) => setState({ phase: "sent", message: result.message })}
+          onReload={() => void load().then(setState)}
         />
-      </div>
-      <button
-        type="submit"
-        disabled={sending}
-        className="mt-5 inline-block cursor-pointer rounded-[5px] bg-brand px-10 py-5 text-xl font-medium text-white uppercase transition-all duration-300 hover:bg-ink disabled:opacity-60 max-xs:mt-2.5 max-xs:px-[60px] max-xs:text-[19px]"
-      >
-        {sending ? "sending..." : "send"}
-      </button>
-    </form>
-  );
+      );
+  }
 }

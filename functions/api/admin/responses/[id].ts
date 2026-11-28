@@ -1,6 +1,7 @@
 import type { AdminContext } from "../../../_lib/env";
 import { errorResponse, HttpError, json, now, readJson } from "../../../_lib/http";
 import { audit, deleteFiles, RESPONSE_STATUSES, responseFromRow, type ResponseRow } from "../../../_lib/forms-db";
+import { CONTACT_STAGES } from "../../../../shared/forms";
 
 async function getResponse(db: D1Database, id: string) {
   const row = await db.prepare("SELECT * FROM responses WHERE id = ?").bind(id).first<ResponseRow>();
@@ -8,17 +9,20 @@ async function getResponse(db: D1Database, id: string) {
   return row;
 }
 
-/** PATCH /api/admin/responses/:id { status?, notes? } */
+/** PATCH /api/admin/responses/:id { status?, contactStatus?, notes? } */
 export const onRequestPatch = async ({ env, params, request, data }: AdminContext) => {
   try {
     const row = await getResponse(env.DB, String(params.id));
-    const body = await readJson<{ status?: string; notes?: string }>(request);
+    const body = await readJson<{ status?: string; contactStatus?: string; notes?: string }>(request);
     const status = body.status ?? row.status;
     if (!RESPONSE_STATUSES.includes(status as (typeof RESPONSE_STATUSES)[number])) throw new HttpError(400, "Unknown status.");
+    const contact = body.contactStatus ?? row.contact_status;
+    if (!CONTACT_STAGES.includes(contact as (typeof CONTACT_STAGES)[number])) throw new HttpError(400, "Unknown contact stage.");
     const notes = typeof body.notes === "string" ? body.notes.slice(0, 5000) : row.notes;
     const statements = [
-      env.DB.prepare("UPDATE responses SET status = ?, notes = ?, updated_at = ?, updated_by = ? WHERE id = ?").bind(
+      env.DB.prepare("UPDATE responses SET status = ?, contact_status = ?, notes = ?, updated_at = ?, updated_by = ? WHERE id = ?").bind(
         status,
+        contact,
         notes,
         now(),
         data.email,
@@ -26,6 +30,7 @@ export const onRequestPatch = async ({ env, params, request, data }: AdminContex
       ),
     ];
     if (status !== row.status) statements.push(audit(env.DB, data.email, "response.status", row.id, `${row.status} -> ${status}`));
+    if (contact !== row.contact_status) statements.push(audit(env.DB, data.email, "response.contact", row.id, `${row.contact_status} -> ${contact}`));
     await env.DB.batch(statements);
     return json({ response: responseFromRow(await getResponse(env.DB, row.id)) });
   } catch (error) {

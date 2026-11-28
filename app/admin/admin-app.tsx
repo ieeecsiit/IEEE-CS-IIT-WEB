@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityLog } from "./activity-log";
+import { BackupsView } from "./backups-view";
 import { FormEditor } from "./form-editor";
 import { FormsList } from "./forms-list";
 import { ResponsesView } from "./responses-view";
@@ -12,7 +13,7 @@ import { Button, Spinner, UiProvider } from "./_components/ui";
 
 type Auth = { state: "loading" } | { state: "ok"; email: string } | { state: "error"; status: number; message: string };
 
-export type Navigate = (to: { view?: "forms" | "activity"; form?: string; tab?: "responses" | "edit" }) => void;
+export type Navigate = (to: { view?: "forms" | "activity" | "backups"; form?: string; tab?: "responses" | "edit" }) => void;
 
 export function AdminApp() {
   const [auth, setAuth] = useState<Auth>({ state: "loading" });
@@ -35,7 +36,7 @@ export function AdminApp() {
   const navigate: Navigate = useCallback(
     ({ view, form, tab }) => {
       const query = new URLSearchParams();
-      if (view === "activity") query.set("view", "activity");
+      if (view === "activity" || view === "backups") query.set("view", view);
       if (form) query.set("form", form);
       if (form && tab) query.set("tab", tab);
       router.push(`/admin${query.size ? `?${query}` : ""}`);
@@ -59,11 +60,14 @@ export function AdminApp() {
             </Link>
             {auth.state === "ok" && (
               <nav className="ml-4 flex items-center gap-1 max-sm:hidden">
-                <NavLink active={view !== "activity"} onClick={() => navigate({})}>
+                <NavLink active={view !== "activity" && view !== "backups"} onClick={() => navigate({})}>
                   Forms
                 </NavLink>
                 <NavLink active={view === "activity"} onClick={() => navigate({ view: "activity" })}>
                   Activity
+                </NavLink>
+                <NavLink active={view === "backups"} onClick={() => navigate({ view: "backups" })}>
+                  Backups
                 </NavLink>
               </nav>
             )}
@@ -95,6 +99,8 @@ export function AdminApp() {
           {auth.state === "ok" &&
             (view === "activity" ? (
               <ActivityLog />
+            ) : view === "backups" ? (
+              <BackupsView />
             ) : formId ? (
               tab === "edit" ? (
                 <FormEditor key={formId} formId={formId} navigate={navigate} />

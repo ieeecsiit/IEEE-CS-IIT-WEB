@@ -45,7 +45,8 @@ export const FILE_KIND_LABELS: Record<FileKind, string> = {
 };
 /** `accept` attribute values for the file picker. The server checks the file's bytes, not this. */
 export const FILE_KIND_ACCEPT: Record<FileKind, string> = {
-  image: "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif",
+  // No HEIC here on purpose: iOS then converts iPhone photos to JPEG when they're picked.
+  image: "image/jpeg,image/png,image/webp",
   pdf: "application/pdf,.pdf",
   document: ".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
@@ -87,7 +88,35 @@ export type FormSettings = {
   closesAt: string | null;
   /** One response per value of this field (for example the IIT email). */
   uniqueFieldId: string | null;
+  /** Shown above the submit button with a required "I agree" checkbox. Empty: no notice. */
+  privacyNotice: string;
+  /** Show this form on the /volunteer page (the contact form, for example, is not listed). */
+  listed: boolean;
+  /** Applicants get a private link to change or withdraw their response while the form is open. */
+  allowEdits: boolean;
+  /** Committee addresses emailed about new responses (each must be verified in Cloudflare Email Routing). */
+  notifyEmails: string[];
 };
+
+/** Defaults for settings added after a form was first saved. */
+export function withDefaults(settings: Partial<FormSettings>): FormSettings {
+  return {
+    title: "",
+    intro: "",
+    successMessage: "",
+    closedMessage: "",
+    closesAt: null,
+    uniqueFieldId: null,
+    privacyNotice: "",
+    listed: true,
+    allowEdits: false,
+    notifyEmails: [],
+    ...settings,
+  };
+}
+
+export const DEFAULT_PRIVACY_NOTICE =
+  "Your answers are seen only by the IEEE CS SBC of IIT committee and are used to select and contact volunteers. If you are selected, your name and photograph may appear on our event posters and social media. We delete applications after the term ends. To change or remove your application, use the link you get after submitting, or contact us.";
 
 export type FormDefinition = { settings: FormSettings; sections: FormSection[] };
 
@@ -270,6 +299,12 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     closedMessage: str(rs.closedMessage, 2000),
     closesAt: typeof rs.closesAt === "string" && !Number.isNaN(Date.parse(rs.closesAt)) ? new Date(rs.closesAt).toISOString() : null,
     uniqueFieldId: typeof rs.uniqueFieldId === "string" && rs.uniqueFieldId ? rs.uniqueFieldId : null,
+    privacyNotice: str(rs.privacyNotice, 5000).trim(),
+    listed: rs.listed !== false,
+    allowEdits: rs.allowEdits === true,
+    notifyEmails: Array.isArray(rs.notifyEmails)
+      ? [...new Set(rs.notifyEmails.map((e) => str(e, 254).trim().toLowerCase()).filter((e) => EMAIL.test(e)))].slice(0, 20)
+      : [],
   };
   if (!settings.title) return { error: "The form needs a title." };
   if (rawSections.length === 0) return { error: "The form needs at least one section." };
@@ -371,6 +406,10 @@ export function blankForm(): FormDefinition {
       closedMessage: "This form is not taking responses right now.",
       closesAt: null,
       uniqueFieldId: null,
+      privacyNotice: DEFAULT_PRIVACY_NOTICE,
+      listed: true,
+      allowEdits: true,
+      notifyEmails: [],
     },
     sections: [{ id: newId("s_"), title: "", fields: [{ id: newId("f_"), type: "short_text", label: "Full name", required: true }] }],
   };
@@ -427,6 +466,10 @@ For further information, contact:
       closedMessage: "Volunteer applications for this term are closed. Follow us on social media to hear when the next call opens.",
       closesAt: null,
       uniqueFieldId: "iit_email",
+      privacyNotice: DEFAULT_PRIVACY_NOTICE,
+      listed: true,
+      allowEdits: true,
+      notifyEmails: ["ieeecs@iit.ac.lk"],
     },
     sections: [
       {
@@ -492,6 +535,56 @@ For further information, contact:
     ],
   };
 }
+
+/** The Contact page's form. Not listed on /volunteer, no edit links. */
+export function contactTemplate(): FormDefinition {
+  return {
+    settings: {
+      title: "Contact us",
+      intro: "",
+      successMessage: "Thanks for getting in touch! We'll reply by email soon.",
+      closedMessage: "Our contact form is unavailable right now. Please email ieeecs@iit.ac.lk.",
+      closesAt: null,
+      uniqueFieldId: null,
+      privacyNotice: "",
+      listed: false,
+      allowEdits: false,
+      notifyEmails: ["ieeecs@iit.ac.lk"],
+    },
+    sections: [
+      {
+        id: "s_contact",
+        title: "",
+        fields: [
+          { id: "name", type: "short_text", label: "Name", required: true, maxLength: 120 },
+          { id: "email", type: "email", label: "Email", required: true },
+          { id: "phone", type: "phone", label: "Phone number", required: false },
+          { id: "message", type: "long_text", label: "Message", required: true, maxLength: 3000 },
+        ],
+      },
+    ],
+  };
+}
+
+/** Finds the answers that usually identify a person: name, email and phone. */
+export function identityFields(fields: FormField[]) {
+  const byWord = (word: RegExp, type?: FieldType) =>
+    fields.find((f) => (!type || f.type === type) && word.test(f.label)) ?? (type ? fields.find((f) => f.type === type) : undefined);
+  return {
+    name: byWord(/name/i, "short_text"),
+    email: byWord(/iit|e-?mail/i, "email"),
+    phone: byWord(/whats\s?app|phone|mobile/i, "phone"),
+  };
+}
+
+export const CONTACT_STAGES = ["not_contacted", "contacted", "replied", "done"] as const;
+export type ContactStage = (typeof CONTACT_STAGES)[number];
+export const CONTACT_STAGE_LABELS: Record<ContactStage, string> = {
+  not_contacted: "Not contacted",
+  contacted: "Contacted",
+  replied: "Replied",
+  done: "Done",
+};
 
 /**
  * Columns for a table of responses: the current form's questions in order, then questions that

@@ -1,4 +1,4 @@
-import type { Answers, FormDefinition, StoredFile } from "@/shared/forms";
+import type { Answers, ContactStage, FormDefinition, StoredFile } from "@/shared/forms";
 
 export class ApiError extends Error {
   constructor(
@@ -77,7 +77,11 @@ export type AdminResponse = {
   answers: Answers;
   files: Record<string, StoredFile>;
   status: ResponseStatus;
+  contactStatus: ContactStage;
   notes: string;
+  /** Set when the applicant changed their own response. */
+  editedAt: string | null;
+  consentAt: string | null;
   createdAt: string;
   updatedAt: string | null;
   updatedBy: string | null;

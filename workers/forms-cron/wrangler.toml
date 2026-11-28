@@ -1,0 +1,30 @@
+# Scheduled jobs for the forms: email alerts for new responses and nightly backups.
+# Deploy: npx wrangler deploy --config workers/forms-cron/wrangler.toml
+name = "ieee-cs-forms-cron"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[triggers]
+# Every 5 minutes: alerts. 20:30 UTC = 02:00 in Sri Lanka: backup.
+crons = ["*/5 * * * *", "30 20 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ieee-cs-forms"
+database_id = "f3ecb02d-8518-4bf2-9e62-9df80558911d"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "ieee-cs-form-uploads"
+
+# Cloudflare Email Routing. Recipients must be verified destination addresses.
+[[send_email]]
+name = "MAIL"
+
+[vars]
+MAIL_FROM = "forms@csieeeiit.cloud"
+SITE_URL = "https://csieeeiit.cloud"
+
+[observability]
+enabled = true
