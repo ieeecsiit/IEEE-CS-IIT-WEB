@@ -15,3 +15,10 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "FILES"
 bucket_name = "ieee-cs-form-uploads"
+
+# Cloudflare Access (Zero Trust) application "IEEE CS Forms Admin", which protects /admin and
+# /api/admin. The API checks every admin request's Access token against these (functions/_lib/access.ts).
+# Who may sign in is managed in Zero Trust > Access controls > Applications > IEEE CS Forms Admin.
+[vars]
+CF_ACCESS_TEAM_DOMAIN = "polished-dream-a356.cloudflareaccess.com"
+CF_ACCESS_AUD = "4e7583f734502c1b3bd4d5d6aa516d2ef4a7cb2aac18564b603a170c6bf69223"
