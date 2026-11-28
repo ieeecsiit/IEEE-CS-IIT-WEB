@@ -88,7 +88,14 @@ check("a program renamed to .jpg is refused", r.status === 422 && r.data.errors?
 r = await call("POST", `/api/forms/${slug}/submit`, { form: submission({ id, answers: { ...answers, iit_email: "x@gmail.com" }, files: goodFiles }) });
 check("non-IIT email is refused", r.status === 422 && r.data.errors?.iit_email);
 
+const usageBefore = (await call("GET", "/api/admin/usage", { headers: ADMIN })).data;
 r = await call("POST", `/api/forms/${slug}/submit`, { form: submission({ id, answers, files: goodFiles }) });
+const usageAfter = (await call("GET", "/api/admin/usage", { headers: ADMIN })).data;
+check(
+  "uploads are counted against the free-tier budget",
+  usageAfter.storedBytes - usageBefore.storedBytes === png.length + pdf.length && usageAfter.uploadsThisMonth - usageBefore.uploadsThisMonth === 2,
+  JSON.stringify({ usageBefore, usageAfter }),
+);
 check("valid submission is accepted with an edit token", r.status === 200 && r.data.ok && typeof r.data.editToken === "string", JSON.stringify(r.data));
 let token = r.data.editToken;
 
@@ -155,6 +162,7 @@ r = await call("DELETE", `/api/forms/${slug}/responses/${id}`, { headers: { "x-e
 check("applicant can still withdraw after closing", r.status === 200);
 responses = await call("GET", `/api/admin/forms/${formId}/responses`, { headers: ADMIN });
 check("withdrawn response is gone and counted", responses.data.responses.length === 0 && responses.data.withdrawn === 1);
+check("withdrawing frees the storage again", (await call("GET", "/api/admin/usage", { headers: ADMIN })).data.storedBytes === usageBefore.storedBytes);
 check("withdrawn response's files are deleted", (await fetch(`${BASE}/api/admin/files/${keyBeforeWithdraw}`)).status === 404);
 
 // --- Cleanup ---------------------------------------------------------------------------------

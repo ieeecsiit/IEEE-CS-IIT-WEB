@@ -1,5 +1,6 @@
 import { EmailMessage } from "cloudflare:email";
 import { dumpDatabase } from "../../../functions/_lib/backup";
+import { reconcileStorage } from "../../../functions/_lib/budget";
 import { withDefaults, type FormDefinition } from "../../../shared/forms";
 import { composeAlert, mime } from "./alert-email";
 
@@ -39,6 +40,9 @@ export default {
 // ---------------------------------------------------------------------------------------------
 
 async function backup(env: Env) {
+  // Recount stored files from R2 itself, so the free-tier storage cap never drifts.
+  const stored = await reconcileStorage(env);
+  console.log(`stored files: ${stored} bytes`);
   const dump = await dumpDatabase(env.DB);
   const name = `backups/${dump.createdAt.slice(0, 10)}.json`;
   await env.FILES.put(name, JSON.stringify(dump), { httpMetadata: { contentType: "application/json" } });

@@ -2,6 +2,7 @@ import type { AdminContext } from "../../../_lib/env";
 import { errorResponse, HttpError, json, now, readJson } from "../../../_lib/http";
 import { audit, deleteFiles, RESPONSE_STATUSES, responseFromRow, type ResponseRow } from "../../../_lib/forms-db";
 import { CONTACT_STAGES } from "../../../../shared/forms";
+import { recordStorage } from "../../../_lib/budget";
 
 async function getResponse(db: D1Database, id: string) {
   const row = await db.prepare("SELECT * FROM responses WHERE id = ?").bind(id).first<ResponseRow>();
@@ -51,6 +52,7 @@ export const onRequestDelete = async ({ env, params, data }: AdminContext) => {
       env.FILES,
       Object.values(files).map((f) => f.key),
     );
+    await recordStorage(env.DB, -Object.values(files).reduce((sum, f) => sum + f.size, 0));
     return json({ ok: true });
   } catch (error) {
     return errorResponse(error);

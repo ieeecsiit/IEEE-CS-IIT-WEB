@@ -1,14 +1,25 @@
 {
   "compilerOptions": {
     "target": "ES2024",
-    "lib": ["ES2024"],
+    "lib": [
+      "ES2024"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "types": ["@cloudflare/workers-types"]
+    "types": [
+      "@cloudflare/workers-types"
+    ]
   },
-  "include": ["./src/**/*.ts", "../../shared/**/*.ts", "../../functions/_lib/backup.ts"]
+  "include": [
+    "./src/**/*.ts",
+    "../../shared/**/*.ts",
+    "../../functions/_lib/backup.ts",
+    "../../functions/_lib/budget.ts",
+    "../../functions/_lib/http.ts",
+    "../../functions/_lib/env.ts"
+  ]
 }

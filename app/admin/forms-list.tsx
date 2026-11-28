@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Navigate } from "./admin-app";
 import { api, ApiError, formatDate, timeAgo, type FormSummary } from "./_lib/api";
 import { adminInput, Badge, Button, Card, Label, Modal, Spinner, useUi } from "./_components/ui";
+import { UsageWarning } from "./_components/usage-meter";
 
 export function publicFormUrl(slug: string) {
   return `${typeof window === "undefined" ? "" : window.location.origin}/volunteer?f=${encodeURIComponent(slug)}`;
@@ -71,6 +72,8 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
           + New form
         </Button>
       </div>
+
+      <UsageWarning />
 
       {error && (
         <Card className="mb-4 flex items-center justify-between gap-4 p-4 text-sm text-red-700">

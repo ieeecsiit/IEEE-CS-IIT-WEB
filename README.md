@@ -229,3 +229,27 @@ New database changes go in `migrations/` (numbered SQL files). Apply them to pro
 
 Backups hold personal data: keep downloaded copies somewhere private. Uploaded files (photos, CVs)
 stay in R2 and aren't inside the JSON backups.
+
+## Running costs: $0
+
+Everything runs on free plans (checked under **Manage account → Billing → Subscriptions**):
+
+| Service | Plan | Why it can't charge |
+| --- | --- | --- |
+| Cloudflare Pages (site) | Free | Static files are free and unlimited |
+| Pages Functions + `forms-cron` Worker | Workers Free | Past the free limits requests fail; they are never billed |
+| D1 database | Workers Free | Same hard limits (500 MB per database) |
+| R2 file storage | Pay-as-you-go, free up to 10 GB / 1M writes / 10M reads a month | Capped by the site itself (below) |
+| Zero Trust (admin sign-in) | Free | Free for up to 50 users |
+| Email Routing, Turnstile, redirect rule, DNS | Free | Free features |
+| Google Cloud project (OAuth client) | No billing account linked | Can't be charged |
+
+R2 is the only service with usage billing, and Cloudflare has no spending cap for it, so the site caps
+itself in `functions/_lib/budget.ts`: uploads are refused once stored files reach **8 GB** or **100,000
+uploads in a month**, well inside the free allowance. The nightly job recounts storage from R2. The
+admin panel's **Backups** page shows usage, and the Forms page warns at 75%. If storage fills up, delete
+old forms (export them first). Don't raise the limits above the free tier, and don't upgrade to Workers
+Paid, unless the committee agrees to pay.
+
+The domain `csieeeiit.cloud` is registered at Hostinger; its yearly renewal is the only cost, and it is
+paid there, not through Cloudflare.

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, formatDate } from "./_lib/api";
 import { Card, Spinner } from "./_components/ui";
+import { UsageCard } from "./_components/usage-meter";
 import { formatBytes } from "@/app/_components/forms/form-renderer";
 
 type Backup = { name: string; size: number; uploaded: string };
@@ -26,6 +27,8 @@ export function BackupsView() {
         kept. Uploaded files (photos, CVs) are stored separately and aren&apos;t in these files; they stay in storage until a response or form is
         deleted.
       </p>
+
+      <UsageCard />
 
       <Card className="mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>

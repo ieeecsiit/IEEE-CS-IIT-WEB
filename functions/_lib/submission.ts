@@ -11,6 +11,7 @@ import {
   type StoredFile,
 } from "../../shared/forms";
 import type { Env } from "./env";
+import { checkUploadBudget, recordStorage } from "./budget";
 import { sniff, type Sniffed } from "./files";
 import { HttpError } from "./http";
 
@@ -150,6 +151,7 @@ export async function prepare(
 
 /** Uploads files to R2. Keys include a random part, so an edit never overwrites a file it may still need. */
 export async function uploadFiles(env: Env, formId: string, responseId: string, uploads: PreparedFile[], uploaded: string[]) {
+  await checkUploadBudget(env, uploads.map((u) => u.file));
   const stored: Record<string, StoredFile> = {};
   for (const { fieldId, file, type } of uploads) {
     const suffix = crypto.randomUUID().slice(0, 8);
@@ -161,6 +163,11 @@ export async function uploadFiles(env: Env, formId: string, responseId: string, 
     uploaded.push(key);
     stored[fieldId] = { key, name: file.name.slice(0, 200), size: file.size, contentType: type.contentType };
   }
+  await recordStorage(
+    env.DB,
+    uploads.reduce((sum, u) => sum + u.file.size, 0),
+    uploads.length,
+  );
   return stored;
 }
 

@@ -3,6 +3,7 @@ import { errorResponse, HttpError, json, now } from "../../../../_lib/http";
 import { audit, deleteFiles, formFromRow, safeEqual, sha256, type FormRow, type ResponseRow } from "../../../../_lib/forms-db";
 import { DUPLICATE_MESSAGE, prepare, readBody, requireSameOrigin, uploadFiles } from "../../../../_lib/submission";
 import { parseJson } from "../../../../_lib/http";
+import { recordStorage } from "../../../../_lib/budget";
 import type { Answers, StoredFile } from "../../../../../shared/forms";
 
 /**
@@ -76,7 +77,12 @@ export const onRequestPut = async ({ env, params, request }: PublicContext) => {
 
     // Files that were replaced, or belong to questions that are now hidden.
     const keep = new Set(Object.values(files).map((f) => f.key));
-    await deleteFiles(env.FILES, Object.values(oldFiles).map((f) => f.key).filter((key) => !keep.has(key)));
+    const removed = Object.values(oldFiles).filter((f) => !keep.has(f.key));
+    await deleteFiles(
+      env.FILES,
+      removed.map((f) => f.key),
+    );
+    await recordStorage(env.DB, -removed.reduce((sum, f) => sum + f.size, 0));
 
     return json({ ok: true, message: "Your changes are saved." });
   } catch (error) {
@@ -99,6 +105,7 @@ export const onRequestDelete = async ({ env, params, request }: PublicContext) =
       env.FILES,
       Object.values(files).map((f) => f.key),
     );
+    await recordStorage(env.DB, -Object.values(files).reduce((sum, f) => sum + f.size, 0));
     return json({ ok: true, message: "Your application has been withdrawn and deleted." });
   } catch (error) {
     return errorResponse(error);

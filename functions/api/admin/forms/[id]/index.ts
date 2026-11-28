@@ -2,6 +2,7 @@ import type { AdminContext } from "../../../../_lib/env";
 import { errorResponse, HttpError, json, now, readJson } from "../../../../_lib/http";
 import { audit, deleteFiles, formFromRow, getFormRow } from "../../../../_lib/forms-db";
 import { isValidSlug, sanitizeDefinition } from "../../../../../shared/forms";
+import { recordStorage } from "../../../../_lib/budget";
 
 /** GET /api/admin/forms/:id */
 export const onRequestGet = async ({ env, params }: AdminContext) => {
@@ -95,11 +96,14 @@ export const onRequestDelete = async ({ env, params, request, data }: AdminConte
 
     // Delete the files first: if that fails part-way, the rows still point at what's left.
     let cursor: string | undefined;
+    let freed = 0;
     do {
       const page = await env.FILES.list({ prefix: `forms/${row.id}/`, cursor });
       await deleteFiles(env.FILES, page.objects.map((o) => o.key));
+      freed += page.objects.reduce((sum, o) => sum + o.size, 0);
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
+    await recordStorage(env.DB, -freed);
 
     await env.DB.batch([
       env.DB.prepare("DELETE FROM responses WHERE form_id = ?").bind(row.id),
