@@ -1,6 +1,7 @@
 import { EmailMessage } from "cloudflare:email";
 import { dumpDatabase } from "../../../functions/_lib/backup";
-import { allFields, identityFields, withDefaults, type Answers, type FormDefinition } from "../../../shared/forms";
+import { withDefaults, type FormDefinition } from "../../../shared/forms";
+import { composeAlert, mime } from "./alert-email";
 
 /**
  * Scheduled jobs for the forms (Pages Functions can't run on a schedule, so they live here).
@@ -54,7 +55,6 @@ async function backup(env: Env) {
 type PendingRow = { id: string; form_id: string; answers: string; created_at: string; edited_at: string | null };
 type FormRow = { id: string; slug: string; definition: string };
 
-const answerText = (value: Answers[string] | undefined) => (Array.isArray(value) ? value.join(", ") : (value ?? ""));
 
 async function sendAlerts(env: Env) {
   // Only recent ones: if alerts were broken for days, don't flood inboxes when they're fixed.
@@ -80,11 +80,11 @@ async function sendAlerts(env: Env) {
       continue;
     }
 
-    const message = composeAlert(env, form, definition, rows);
+    const message = composeAlert(env.SITE_URL, form, definition, rows);
     let delivered = 0;
     for (const to of settings.notifyEmails) {
       try {
-        await env.MAIL.send(new EmailMessage(env.MAIL_FROM, to, mime(env.MAIL_FROM, to, message.subject, message.body)));
+        await env.MAIL.send(new EmailMessage(env.MAIL_FROM, to, mime(env.MAIL_FROM, to, message)));
         delivered++;
       } catch (error) {
         // Usually: the address isn't verified in Email Routing yet.
@@ -99,61 +99,4 @@ async function sendAlerts(env: Env) {
 function markNotified(env: Env, ids: string[]) {
   const at = new Date().toISOString();
   return env.DB.batch(ids.map((id) => env.DB.prepare("UPDATE responses SET notified_at = ? WHERE id = ?").bind(at, id)));
-}
-
-function composeAlert(env: Env, form: FormRow, definition: FormDefinition, rows: PendingRow[]) {
-  const fields = allFields(definition);
-  const { name, email, phone } = identityFields(fields);
-  const highlight = fields.find((f) => f.type === "multi_choice") ?? fields.find((f) => f.type === "single_choice" || f.type === "dropdown");
-  const title = definition.settings.title || form.slug;
-  const added = rows.filter((r) => !r.edited_at).length;
-  const changed = rows.length - added;
-  const what = [added && `${added} new`, changed && `${changed} changed`].filter(Boolean).join(", ");
-
-  const lines = rows.slice(0, 50).map((r, i) => {
-    const answers = JSON.parse(r.answers) as Answers;
-    const parts = [
-      `${i + 1}. ${answerText(name ? answers[name.id] : "") || "(no name)"}${r.edited_at ? " (changed their answers)" : ""}`,
-      email && answers[email.id] ? `   Email: ${answerText(answers[email.id])}` : "",
-      phone && answers[phone.id] ? `   Phone: ${answerText(answers[phone.id])}` : "",
-      highlight && answers[highlight.id] ? `   ${highlight.label}: ${answerText(answers[highlight.id])}` : "",
-    ];
-    return parts.filter(Boolean).join("\n");
-  });
-  if (rows.length > 50) lines.push(`…and ${rows.length - 50} more.`);
-
-  const link = `${env.SITE_URL}/admin?form=${form.id}&tab=responses`;
-  return {
-    subject: `${title}: ${what} ${rows.length === 1 ? "response" : "responses"}`,
-    body: [
-      `${title} has ${what} ${rows.length === 1 ? "response" : "responses"}.`,
-      "",
-      ...lines,
-      "",
-      `Review them in the admin panel (sign in with your IIT Google account):`,
-      link,
-      "",
-      "--",
-      "Sent by the IEEE CS SBC of IIT website. To stop these emails, remove your address under",
-      "'Email new responses to' in the form's settings.",
-    ].join("\n"),
-  };
-}
-
-/** A minimal plain-text MIME message. */
-function mime(from: string, to: string, subject: string, body: string) {
-  const encodedSubject = `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode(subject)))}?=`;
-  const domain = from.split("@")[1] ?? "localhost";
-  return [
-    `From: IEEE CS Forms <${from}>`,
-    `To: <${to}>`,
-    `Subject: ${encodedSubject}`,
-    `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <${crypto.randomUUID()}@${domain}>`,
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=utf-8",
-    "Content-Transfer-Encoding: 8bit",
-    "",
-    body.replace(/\r?\n/g, "\r\n"),
-  ].join("\r\n");
 }
