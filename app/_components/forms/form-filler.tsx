@@ -141,6 +141,7 @@ export function FormFiller({ form, edit, onDone, onReload, submitLabel = "Submit
   const [turnstileReset, setTurnstileReset] = useState(0);
   // If the widget can't load (blocked, offline), don't trap people: the server makes the call.
   const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [turnstileSince] = useState(() => Date.now());
   const honeypot = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const readOnly = editing && !edit.canEdit;
@@ -218,7 +219,8 @@ export function FormFiller({ form, edit, onDone, onReload, submitLabel = "Submit
       scrollToFirstError(check.errors);
       return;
     }
-    if (!editing && TURNSTILE_SITE_KEY && !turnstileToken && !turnstileFailed) {
+    // Wait for the bot check, but never forever: after 15 seconds, send and let the server decide.
+    if (!editing && TURNSTILE_SITE_KEY && !turnstileToken && !turnstileFailed && Date.now() - turnstileSince < 15_000) {
       setBanner({ tone: "info", text: "Just a moment while we check you're not a robot, then press the button again." });
       return;
     }
