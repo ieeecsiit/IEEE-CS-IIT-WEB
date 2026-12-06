@@ -116,7 +116,7 @@ export function Navbar() {
           }`}
         >
           <Link href="/" onClick={closeMenu} aria-label="IEEE CS IIT, home" className="flex items-center gap-2.5 rounded-full pr-3">
-            <span className="logo-mark size-9 bg-brand" />
+            <span id="nav-disc" className="logo-mark size-9 bg-brand" />
             <span className="text-[17px] leading-none font-semibold tracking-tight">IEEE CS</span>
           </Link>
 

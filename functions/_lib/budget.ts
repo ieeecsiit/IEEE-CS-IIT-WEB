@@ -66,12 +66,15 @@ export async function recordStorage(db: D1Database, bytesDelta: number, uploads 
 /** Recomputes stored_bytes from R2 itself, correcting any drift. Run nightly by workers/forms-cron. */
 export async function reconcileStorage(env: { DB: D1Database; FILES: R2Bucket }) {
   let bytes = 0;
-  let cursor: string | undefined;
-  do {
-    const page = await env.FILES.list({ prefix: "forms/", cursor, limit: 1000 });
-    for (const object of page.objects) bytes += object.size;
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
+  // Form uploads and committee photos (backups are small and counted in the 2 GB margin).
+  for (const prefix of ["forms/", "site/"]) {
+    let cursor: string | undefined;
+    do {
+      const page = await env.FILES.list({ prefix, cursor, limit: 1000 });
+      for (const object of page.objects) bytes += object.size;
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
   await env.DB.prepare("UPDATE usage_totals SET stored_bytes = ? WHERE id = 1").bind(bytes).run();
   return bytes;
 }

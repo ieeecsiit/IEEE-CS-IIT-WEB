@@ -6,6 +6,7 @@ export type UserRow = {
   email: string;
   name: string;
   is_super_admin: number;
+  can_edit_site?: number;
   status: string;
   teams: string;
   invited_by: string;
@@ -21,6 +22,7 @@ export const userFromRow = (row: UserRow) => ({
   email: row.email,
   name: row.name,
   isSuperAdmin: row.is_super_admin === 1,
+  canEditSite: row.can_edit_site === 1,
   status: row.status as "active" | "revoked",
   teams: parseJson<string[]>(row.teams, []),
   invitedBy: row.invited_by,

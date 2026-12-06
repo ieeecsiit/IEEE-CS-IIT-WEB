@@ -16,6 +16,7 @@ import {
 import { downloadText, googleContactsCsv } from "./_lib/google-contacts";
 import type { Permission } from "@/shared/permissions";
 import { ShareDialog } from "./share-dialog";
+import { LinkDialog } from "./link-dialog";
 import type { Navigate } from "./admin-app";
 import { FormStatusBadge, publicFormUrl } from "./forms-list";
 import { api, can, fileUrl, formatDate, STATUS_LABELS, STATUSES, timeAgo, type AdminForm, type AdminResponse, type ResponseStatus } from "./_lib/api";
@@ -43,6 +44,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [linking, setLinking] = useState(false);
 
   const load = useCallback(
     () =>
@@ -215,6 +217,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
               </Button>
             </>
           )}
+          <Button size="sm" onClick={() => setLinking(true)}>
+            🔗 Link
+          </Button>
           {allowed("form.share") && (
             <Button size="sm" onClick={() => setSharing(true)}>
               Share
@@ -471,6 +476,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
       </div>
 
       {sharing && <ShareDialog open onClose={() => setSharing(false)} formId={form.id} formTitle={form.definition.settings.title} />}
+      {linking && <LinkDialog open onClose={() => setLinking(false)} slug={form.slug} title={form.definition.settings.title} isOpen={form.acceptingResponses} />}
 
       {selectedResponse && (
         <ResponseDrawer

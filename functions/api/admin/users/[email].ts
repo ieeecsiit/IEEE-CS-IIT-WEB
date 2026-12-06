@@ -49,7 +49,7 @@ export const onRequestGet = async ({ env, params, data }: AdminContext) => {
 export const onRequestPatch = async ({ env, params, request, data }: AdminContext) => {
   try {
     const email = decodeURIComponent(String(params.email)).toLowerCase();
-    const body = await readJson<{ name?: string; teams?: unknown; superAdmin?: boolean; status?: string }>(request);
+    const body = await readJson<{ name?: string; teams?: unknown; superAdmin?: boolean; status?: string; canEditSite?: boolean }>(request);
     const self = email === data.actor.email;
     const onlyName = Object.keys(body).every((k) => k === "name");
     if (!(self && onlyName)) requireSuper(data.actor);
@@ -61,6 +61,7 @@ export const onRequestPatch = async ({ env, params, request, data }: AdminContex
     const teams = body.teams !== undefined ? await cleanTeams(env.DB, body.teams) : JSON.parse(row.teams);
     const superAdmin = typeof body.superAdmin === "boolean" ? body.superAdmin : row.is_super_admin === 1;
     const status = body.status === "revoked" || body.status === "active" ? body.status : row.status;
+    const canEditSite = typeof body.canEditSite === "boolean" ? body.canEditSite : row.can_edit_site === 1;
 
     if (self && (status !== "active" || !superAdmin) && row.is_super_admin === 1) throw new HttpError(400, "You can't remove your own super admin access.");
     if (row.is_super_admin === 1 && (!superAdmin || status !== "active")) await assertSuperAdminsRemain(env.DB, [email]);
@@ -70,13 +71,15 @@ export const onRequestPatch = async ({ env, params, request, data }: AdminContex
     if (JSON.stringify(teams) !== row.teams) changes.push(`teams: ${teams.join(", ") || "none"}`);
     if (superAdmin !== (row.is_super_admin === 1)) changes.push(superAdmin ? "made super admin" : "removed super admin");
     if (status !== row.status) changes.push(status === "revoked" ? "access revoked" : "access restored");
+    if (canEditSite !== (row.can_edit_site === 1)) changes.push(canEditSite ? "made website editor" : "removed website editor");
 
     await env.DB.batch([
-      env.DB.prepare("UPDATE users SET name = ?, teams = ?, is_super_admin = ?, status = ?, updated_at = ? WHERE email = ?").bind(
+      env.DB.prepare("UPDATE users SET name = ?, teams = ?, is_super_admin = ?, status = ?, can_edit_site = ?, updated_at = ? WHERE email = ?").bind(
         name,
         JSON.stringify(teams),
         superAdmin ? 1 : 0,
         status,
+        canEditSite ? 1 : 0,
         now(),
         email,
       ),

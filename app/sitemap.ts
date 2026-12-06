@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getBlogPosts } from "./_data/blogs";
 import { getEvents } from "./_data/events";
-import { executiveCommittee, standingCommittee } from "./_data/team";
+import { getTeamGroups } from "./_data/team-source";
 import { OG_IMAGE, absoluteUrl } from "./_lib/seo";
 
 /** Newest of a set of ISO timestamps, so a listing page changes when one of its items does. */
@@ -12,7 +12,7 @@ export const dynamic = "force-static";
 
 /** Served at /sitemap.xml, with image entries so event and blog photos show up in image search. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [events, posts] = await Promise.all([getEvents(), getBlogPosts()]);
+  const [events, posts, team] = await Promise.all([getEvents(), getBlogPosts(), getTeamGroups()]);
   const eventsUpdated = latest(events.map((event) => event.updatedAt));
   const postsUpdated = latest(posts.map((post) => post.updatedAt));
   const anyUpdated = latest([...events, ...posts].map((item) => item.updatedAt));
@@ -31,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: absoluteUrl("/about"),
       changeFrequency: "monthly",
       priority: 0.7,
-      images: [...executiveCommittee, ...standingCommittee].map((member) => absoluteUrl(member.image)),
+      images: team.flatMap((g) => g.members).filter((member) => member.image).map((member) => absoluteUrl(member.image)),
     },
     { url: absoluteUrl("/volunteer"), changeFrequency: "monthly", priority: 0.6 },
     { url: absoluteUrl("/contact"), changeFrequency: "yearly", priority: 0.5 },

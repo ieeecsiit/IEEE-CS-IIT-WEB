@@ -170,15 +170,28 @@
   inset: 0;
   z-index: 10000;
   place-items: center;
-  background: rgb(255 163 0);
   cursor: pointer;
+  /* Stops phones from scrolling or zooming the page underneath while it plays. */
+  touch-action: none;
+}
+
+/* The orange backdrop is its own layer and only its opacity animates, which the GPU handles on
+   its own (animating a full-screen background colour repaints every frame and stutters on phones). */
+#intro-wash {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 163 0);
+  will-change: opacity;
 }
 
 #intro-disc {
+  position: relative;
   width: clamp(120px, 16vw, 180px);
   background: #fff;
   opacity: 0;
-  will-change: transform;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
 html.intro-active {

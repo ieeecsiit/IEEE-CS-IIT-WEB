@@ -1,5 +1,17 @@
 /** Every table as JSON. Used by the nightly backup (workers/forms-cron) and the admin download. */
-export const BACKUP_TABLES = ["forms", "form_versions", "responses", "withdrawals", "audit_log"] as const;
+export const BACKUP_TABLES = [
+  "forms",
+  "form_versions",
+  "responses",
+  "withdrawals",
+  "audit_log",
+  "users",
+  "roles",
+  "teams",
+  "form_access",
+  "team_groups",
+  "team_members",
+] as const;
 
 export async function dumpDatabase(db: D1Database) {
   const results = await db.batch(BACKUP_TABLES.map((table) => db.prepare(`SELECT * FROM ${table}`)));

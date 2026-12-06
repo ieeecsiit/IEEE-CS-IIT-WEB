@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Container, SectionTitle } from "@/app/_components/container";
 import { JsonLd } from "@/app/_components/json-ld";
 import { PageHeader } from "@/app/_components/page-header";
-import { TeamGroup } from "@/app/_components/team-grid";
 import { WhoWeAre } from "@/app/_components/who-we-are";
-import { executiveCommittee, standingCommittee } from "@/app/_data/team";
+import { getTeamGroups } from "@/app/_data/team-source";
+import { TeamSection } from "./team-section";
 import { breadcrumbSchema, graph, teamSchema, webPageSchema } from "@/app/_lib/jsonld";
 import { pageMetadata } from "@/app/_lib/seo";
 
@@ -18,27 +18,24 @@ export const metadata: Metadata = pageMetadata({
   keywords: ["IEEE CS IIT committee", "IEEE Computer Society IIT team"],
 });
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const team = await getTeamGroups();
   return (
     <>
       <JsonLd
         data={graph(
           webPageSchema({ path: "/about", name: "About Us", description, type: "AboutPage" }),
           breadcrumbSchema("/about", [{ name: "About Us", path: "/about" }]),
-          ...teamSchema([
-            { name: "Executive Committee", members: executiveCommittee },
-            { name: "Standing Committee Leads", members: standingCommittee },
-          ]),
+          ...teamSchema(team.map((g) => ({ name: g.title, members: g.members }))),
         )}
       />
       <PageHeader title="About us" />
       <WhoWeAre />
-      <section className="mx-auto max-w-[1200px] px-5 py-[100px]">
+      <section id="team" className="mx-auto max-w-[1200px] scroll-mt-24 px-5 py-[100px]">
         <Container>
           <SectionTitle>Our team</SectionTitle>
           <div className="mx-auto max-w-[1200px] px-5 py-[100px]">
-            <TeamGroup title="Executive Committee" members={executiveCommittee} />
-            <TeamGroup title="Standing Committee Leads" members={standingCommittee} />
+            <TeamSection initial={team} />
           </div>
         </Container>
       </section>

@@ -67,6 +67,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         {/* Intro: the CS disc zooms in and out, then flies onto the hero. Hidden unless <html> has .intro-active. */}
         <div id="intro" aria-hidden="true">
+          <div id="intro-wash" />
           <div id="intro-disc" className="logo-mark" />
         </div>
         <Intro />

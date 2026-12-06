@@ -1,6 +1,6 @@
 import { getBlogPosts } from "@/app/_data/blogs";
 import { getEvents } from "@/app/_data/events";
-import { executiveCommittee, standingCommittee } from "@/app/_data/team";
+import { getTeamGroups } from "@/app/_data/team-source";
 import type { BlogPost, Event } from "@/app/_data/types";
 import {
   HOST_INSTITUTE,
@@ -66,7 +66,7 @@ export async function buildLlmsTxt({ full }: { full: boolean }) {
     ]),
     section(
       "Current committee",
-      [...executiveCommittee, ...standingCommittee].map((member) => `- ${member.name}: ${member.role}`),
+      (await getTeamGroups()).flatMap((g) => g.members).map((member) => `- ${member.name}: ${member.role}`),
     ),
     full ? section("Events", events.map(eventText)) : section("Events", events.map(eventLine)),
     full ? section("Blog posts", posts.map(postText)) : section("Blog posts", posts.map(postLine)),

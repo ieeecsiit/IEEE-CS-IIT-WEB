@@ -170,7 +170,10 @@ function FieldInput({ field, value, file, inputId, described, invalid, onAnswer,
           maxLength={field.maxLength ?? (field.type === "short_text" ? 300 : 254)}
           value={text}
           onChange={(event) => onAnswer(event.target.value)}
-          className={`${inputClass} ${field.type === "date" ? "max-w-[240px]" : ""}`}
+          className={`${inputClass} ${
+            // iOS Safari collapses an empty date field and centres its text.
+            field.type === "date" ? "min-h-[54px] max-w-[260px] appearance-none text-left [&::-webkit-date-and-time-value]:text-left" : ""
+          }`}
         />
       );
     }

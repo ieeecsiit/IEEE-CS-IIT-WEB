@@ -7,12 +7,13 @@ import { HttpError, now, parseJson } from "./http";
  * account only gets in if a super admin has added it, and every endpoint checks the specific
  * permission it needs on the specific form.
  */
-export type Actor = { email: string; name: string; isSuper: boolean; teams: string[] };
+export type Actor = { email: string; name: string; isSuper: boolean; teams: string[]; canEditSite: boolean };
 
 type UserRow = {
   email: string;
   name: string;
   is_super_admin: number;
+  can_edit_site?: number;
   status: string;
   teams: string;
   first_seen_at: string | null;
@@ -31,7 +32,7 @@ export async function loadActor(env: Env, email: string, request: Request): Prom
   const lower = email.toLowerCase();
   // Local development: the developer is a super admin without a database row.
   if (env.DEV_ADMIN_EMAIL && lower === env.DEV_ADMIN_EMAIL.toLowerCase() && LOCAL.has(new URL(request.url).hostname)) {
-    return { email: lower, name: "Developer", isSuper: true, teams: [] };
+    return { email: lower, name: "Developer", isSuper: true, teams: [], canEditSite: true };
   }
 
   const row = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(lower).first<UserRow>();
@@ -50,7 +51,8 @@ export async function loadActor(env: Env, email: string, request: Request): Prom
     await env.DB.batch(statements).catch(() => {});
   }
 
-  return { email: lower, name: row.name, isSuper: row.is_super_admin === 1, teams: parseJson<string[]>(row.teams, []) };
+  const isSuper = row.is_super_admin === 1;
+  return { email: lower, name: row.name, isSuper, teams: parseJson<string[]>(row.teams, []), canEditSite: isSuper || row.can_edit_site === 1 };
 }
 
 /** Records refused sign-ins (once an hour per address, so a refresh loop can't flood the log). */
@@ -68,6 +70,11 @@ async function logDenied(env: Env, email: string, reason: string) {
 
 export function requireSuper(actor: Actor) {
   if (!actor.isSuper) throw new HttpError(403, "Only super admins can do this.");
+}
+
+/** The About page's committee: super admins and people marked as website editors. */
+export function requireSiteEditor(actor: Actor) {
+  if (!actor.canEditSite) throw new HttpError(403, "Only website editors can change the About page.");
 }
 
 /** The permissions this person has on one form (all of them for super admins). */

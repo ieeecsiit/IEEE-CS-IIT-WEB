@@ -10,17 +10,18 @@ import { FormsList } from "./forms-list";
 import { PeopleView } from "./people-view";
 import { ProfileView } from "./profile-view";
 import { ResponsesView } from "./responses-view";
+import { SiteTeamView } from "./site-team-view";
 import { api, ApiError } from "./_lib/api";
 import { Button, Spinner, UiProvider } from "./_components/ui";
 
-export type Me = { email: string; name: string; isSuper: boolean; teams: string[] };
+export type Me = { email: string; name: string; isSuper: boolean; teams: string[]; canEditSite: boolean };
 
 type Auth =
   | { state: "loading" }
   | { state: "ok"; me: Me }
   | { state: "error"; status: number; message: string; notAllowed?: boolean; email?: string };
 
-export type View = "forms" | "people" | "roles" | "teams" | "profile" | "activity" | "backups";
+export type View = "forms" | "people" | "roles" | "teams" | "profile" | "activity" | "backups" | "website";
 export type Navigate = (to: { view?: View; form?: string; tab?: "responses" | "edit"; email?: string }) => void;
 
 const MeContext = createContext<Me | null>(null);
@@ -75,7 +76,7 @@ export function AdminApp() {
 
   const me = auth.state === "ok" ? auth.me : null;
   const superOnly: View[] = ["people", "roles", "teams", "activity", "backups"];
-  const blocked = me && !me.isSuper && superOnly.includes(view);
+  const blocked = me && ((!me.isSuper && superOnly.includes(view)) || (view === "website" && !me.canEditSite));
 
   return (
     <UiProvider>
@@ -92,6 +93,11 @@ export function AdminApp() {
                 <NavLink active={view === "forms" || !!formId} onClick={() => navigate({})}>
                   Forms
                 </NavLink>
+                {me.canEditSite && (
+                  <NavLink active={view === "website"} onClick={() => navigate({ view: "website" })}>
+                    Website
+                  </NavLink>
+                )}
                 {me.isSuper && (
                   <>
                     <NavLink active={["people", "roles", "teams"].includes(view) || (view === "profile" && profileEmail !== me.email)} onClick={() => navigate({ view: "people" })}>
@@ -147,6 +153,8 @@ export function AdminApp() {
             <MeContext.Provider value={me}>
               {blocked ? (
                 <p className="py-16 text-center text-sm text-ink/60">Only super admins can open this page.</p>
+              ) : view === "website" ? (
+                <SiteTeamView />
               ) : view === "activity" ? (
                 <ActivityLog />
               ) : view === "backups" ? (

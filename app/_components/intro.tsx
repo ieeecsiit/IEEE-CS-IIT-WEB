@@ -14,7 +14,8 @@ export function Intro() {
 
     const overlay = document.getElementById("intro");
     const disc = document.getElementById("intro-disc");
-    if (!overlay || !disc) {
+    const wash = document.getElementById("intro-wash");
+    if (!overlay || !disc || !wash) {
       root.classList.remove("intro-active");
       return;
     }
@@ -46,14 +47,36 @@ export function Intro() {
       // One class change swaps the overlay for the hero's own disc, in the same frame.
       root.classList.remove("intro-active", "intro-fly");
       window.dispatchEvent(new Event("intro:end"));
+      // Form links add ?intro; drop it so a refresh doesn't replay the animation.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("intro")) {
+        url.searchParams.delete("intro");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+      }
     };
 
-    /** Flies the disc onto the hero's disc: same centre, same size, same colour. */
+    /**
+     * Where the disc lands: the hero's disc on the home page, otherwise the logo in the navbar.
+     * The navbar is still sliding in when this is measured, so its slide is taken out of the
+     * position: the disc lands where the logo will be, not where it is.
+     */
+    const landing = () => {
+      const hero = document.getElementById("hero-disc")?.getBoundingClientRect();
+      if (hero && hero.width > 0) return hero;
+      const logo = document.getElementById("nav-disc");
+      const rect = logo?.getBoundingClientRect();
+      if (!logo || !rect || rect.width === 0) return null;
+      const nav = logo.closest(".site-nav");
+      const offsetY = nav ? new DOMMatrixReadOnly(getComputedStyle(nav).transform === "none" ? undefined : getComputedStyle(nav).transform).m42 : 0;
+      return new DOMRect(rect.left, rect.top - offsetY, rect.width, rect.height);
+    };
+
+    /** Flies the disc onto its landing spot: same centre, same size, same colour. */
     const fly = () => {
       if (cancelled || finished) return;
-      const target = document.getElementById("hero-disc")?.getBoundingClientRect();
-      if (!target || target.width === 0) {
-        // No hero on this page: just dissolve.
+      const target = landing();
+      if (!target) {
+        // Nowhere to land: just dissolve.
         announceFlight();
         running.push(animate(overlay, { opacity: 0, duration: 800, ease: "inOutSine", onComplete: finish }));
         return;
@@ -75,8 +98,9 @@ export function Intro() {
           onComplete: finish,
         }),
         // The orange wash lifts while the disc is travelling, so the page appears around it.
-        animate(overlay, {
-          backgroundColor: "rgba(255, 163, 0, 0)",
+        // Opacity only, so the GPU does it without repainting the screen.
+        animate(wash, {
+          opacity: [1, 0],
           duration: 1100,
           delay: 250,
           ease: "inOutSine",

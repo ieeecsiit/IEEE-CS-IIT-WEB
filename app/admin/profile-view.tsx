@@ -112,6 +112,7 @@ export function ProfileView({ email, navigate }: { email: string; navigate: Navi
                 <h1 className="m-0 text-xl font-semibold">{user.name || user.email}</h1>
               )}
               {user.isSuperAdmin && <Badge tone="amber">Super admin</Badge>}
+              {!user.isSuperAdmin && user.canEditSite && <Badge tone="blue">Website editor</Badge>}
               {user.status === "revoked" && <Badge tone="red">Access revoked</Badge>}
             </div>
             <div className="mt-1 px-1 text-sm text-ink/55">{user.email}</div>
@@ -151,6 +152,14 @@ export function ProfileView({ email, navigate }: { email: string; navigate: Navi
               >
                 {user.isSuperAdmin ? "Remove super admin" : "Make super admin"}
               </Button>
+              {!user.isSuperAdmin && (
+                <Button
+                  size="sm"
+                  onClick={() => patch({ canEditSite: !user.canEditSite }, user.canEditSite ? "No longer a website editor" : "Now a website editor")}
+                >
+                  {user.canEditSite ? "Remove website editor" : "Make website editor"}
+                </Button>
+              )}
             </div>
           )}
         </div>

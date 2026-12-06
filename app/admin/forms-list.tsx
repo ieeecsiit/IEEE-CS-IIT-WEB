@@ -5,6 +5,7 @@ import type { Navigate } from "./admin-app";
 import { api, ApiError, can, formatDate, timeAgo, type FormSummary } from "./_lib/api";
 import { useMe } from "./admin-app";
 import { ShareDialog } from "./share-dialog";
+import { LinkDialog } from "./link-dialog";
 import { adminInput, Badge, Button, Card, Label, Modal, Spinner, useUi } from "./_components/ui";
 import { UsageWarning } from "./_components/usage-meter";
 
@@ -21,6 +22,7 @@ export function FormStatusBadge({ isOpen, acceptingResponses }: { isOpen: boolea
 export function FormsList({ navigate }: { navigate: Navigate }) {
   const me = useMe();
   const [sharing, setSharing] = useState<FormSummary | null>(null);
+  const [linking, setLinking] = useState<FormSummary | null>(null);
   const [forms, setForms] = useState<FormSummary[] | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -133,8 +135,8 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
                     {!me.isSuper && <Badge tone="blue">{form.roleName}</Badge>}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-ink/50">
-                    <a href={publicFormUrl(form.slug)} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-ink">
-                      /volunteer?f={form.slug}
+                    <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-ink">
+                      /f/{form.slug}
                     </a>
                     {form.closesAt && <span>Closes {formatDate(form.closesAt)}</span>}
                     <span>
@@ -156,6 +158,9 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
                 <div className="flex gap-2">
                   <Button size="sm" onClick={() => navigate({ form: form.id, tab: "responses" })}>
                     Responses
+                  </Button>
+                  <Button size="sm" onClick={() => setLinking(form)} title="Short link, QR code and a message to post">
+                    🔗 Link
                   </Button>
                   {can(form.permissions, "form.share") && (
                     <Button size="sm" onClick={() => setSharing(form)}>
@@ -180,6 +185,7 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
       )}
 
       {sharing && <ShareDialog open onClose={() => setSharing(null)} formId={sharing.id} formTitle={sharing.title} />}
+      {linking && <LinkDialog open onClose={() => setLinking(null)} slug={linking.slug} title={linking.title} isOpen={linking.acceptingResponses} />}
 
       <NewFormDialog
         open={creating}

@@ -125,6 +125,7 @@ export type Person = {
   email: string;
   name: string;
   isSuperAdmin: boolean;
+  canEditSite?: boolean;
   status: "active" | "revoked";
   teams: string[];
   invitedBy: string;
@@ -151,3 +152,39 @@ export type AccessPerson = {
 export type AuditEntry = { at: string; actor: string; action: string; target: string; detail: string };
 
 export const can = (permissions: readonly Permission[] | undefined, permission: Permission) => !!permissions?.includes(permission);
+
+/** Uploads a file to an admin endpoint (multipart). */
+export async function apiUpload<T>(path: string, field: string, file: File): Promise<T> {
+  const body = new FormData();
+  body.append(field, file, file.name);
+  let response: Response;
+  try {
+    response = await fetch(`/api/admin${path}`, {
+      method: "POST",
+      headers: { "x-admin-request": "1", ...devUserHeader() },
+      body,
+      credentials: "same-origin",
+      redirect: "manual",
+    });
+  } catch {
+    throw new ApiError(0, "Couldn't reach the server. Check your connection and try again.");
+  }
+  if (response.type === "opaqueredirect") throw new ApiError(401, "Your sign-in has expired.");
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok) throw new ApiError(response.status, String(data.error ?? `Upload failed (${response.status}).`), data);
+  return data as T;
+}
+
+export type SiteMember = {
+  id: string;
+  groupId: string;
+  name: string;
+  role: string;
+  photo: string;
+  linkedin: string;
+  email: string;
+  visible: boolean;
+  updatedAt: string;
+  updatedBy: string;
+};
+export type SiteGroup = { id: string; title: string; members: SiteMember[] };

@@ -163,7 +163,7 @@ export function VolunteerForm() {
       const { form, edit } = state;
       const { settings } = form.definition;
       return (
-        <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-x-[clamp(2rem,6vw,6rem)] gap-y-12 max-md:grid-cols-1">
+        <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-x-[clamp(2rem,6vw,6rem)] gap-y-12 max-md:mx-auto max-md:max-w-[680px] max-md:grid-cols-1">
           <aside className="md:sticky md:top-28">
             <h2 className="m-0 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-ink">{settings.title}</h2>
             {settings.closesAt && (

@@ -28,6 +28,8 @@ All animation is driven by [anime.js](https://animejs.com) (v4).
 - `app/_components/intro.tsx` is the opening animation: the CS disc zooms in and out, then flies onto the
   hero's disc (`#hero-disc`). It plays on the home page once per browser session. Open `/?intro` to replay
   it. Timings are at the bottom of that file; the gate logic is `introGateScript` in `app/_lib/motion.ts`.
+  It also plays when someone opens a form from its short link (`/f/<link-name>` adds `?intro`), then lands
+  on the navbar's disc.
 - `app/_components/hero.tsx` is the landing hero. `reveal.tsx` (scroll reveals), `counter.tsx` (stats) and
   `navbar.tsx` (sliding highlight, mobile menu) use the same library.
 - Everything respects `prefers-reduced-motion`, and the page works with JavaScript off.
@@ -266,6 +268,26 @@ is then decided by the site.
 Tests: `node scripts/test-permissions.mjs` (with `dev:api` running) checks each role and the
 outsider case. Locally you can act as someone else by setting `localStorage["dev-user"]` to their
 email in the browser; the server only honours that on localhost.
+
+### Short links for forms
+
+Every form has a short link, `csieeeiit.cloud/f/<link-name>` (`functions/f/[slug].ts`). In the admin
+panel, the **Link** button on a form copies it, makes a QR code for posters, and gives a ready-made
+WhatsApp message. Link previews on WhatsApp, Instagram and LinkedIn show the form's title and the first
+paragraph of its intro, and opening the link plays the site's opening animation before the form.
+
+### Committee on the About page
+
+The executive and standing committee on `/about` come from the admin panel's **Website** page
+(tables `team_groups` and `team_members`, `migrations/0005_site_team.sql`). Add, edit, hide, remove
+and drag to reorder people; upload photos (stored in R2 under `site/team/`); add, rename and reorder
+sections. The page grids itself for any number of people.
+
+Only **website editors** see the Website page: super admins, plus anyone a super admin marks with
+**Make website editor** on their profile. The About page is built with the list as it was at build
+time (for search engines) and refreshes from `/api/site/team` in the browser, so edits show within
+about 30 seconds without a redeploy. If the API can't be reached at build time, it falls back to
+`app/_data/team.ts`.
 
 ## Running costs: $0
 

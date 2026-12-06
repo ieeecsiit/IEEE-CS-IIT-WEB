@@ -34,6 +34,13 @@ export const ACTIONS: Record<string, string> = {
   "team.create": "added a team",
   "team.update": "renamed a team",
   "team.delete": "deleted a team",
+  "site.member.add": "added to the About page:",
+  "site.member.update": "edited on the About page:",
+  "site.member.remove": "removed from the About page:",
+  "site.member.reorder": "reordered the About page",
+  "site.group.add": "added an About page section",
+  "site.group.update": "changed an About page section",
+  "site.group.remove": "removed an About page section",
 };
 
 export function ActivityLog() {
