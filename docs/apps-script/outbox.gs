@@ -1,7 +1,8 @@
 /**
  * IEEE CS SBC of IIT website: email sender.
  *
- * Runs in the ieeecs@iit.ac.lk Google account (script.google.com). Every minute it collects the
+ * Runs in a Google account at IIT, ideally ieeecs@iit.ac.lk (any committee member's IIT account
+ * works too; emails then come from that address, with replies going to ieeecs@iit.ac.lk). Every minute it collects the
  * emails the website has queued (invitations like "X shared a form with you") and sends them with
  * Gmail, from ieeecs@iit.ac.lk. Free: Google Workspace allows about 1,500 recipients a day.
  *
@@ -16,6 +17,8 @@
 
 const SITE = "https://csieeeiit.cloud";
 const SENDER_NAME = "IEEE CS SBC of IIT";
+// Replies go here, whichever Google account runs this script.
+const REPLY_TO = "ieeecs@iit.ac.lk";
 
 /** Creates the shared secret (once) and the every-minute trigger. Safe to run again. */
 function setup() {
@@ -50,7 +53,7 @@ function sendQueued() {
   for (const email of emails) {
     if (MailApp.getRemainingDailyQuota() < 1) break; // try the rest tomorrow
     try {
-      MailApp.sendEmail({ to: email.to, subject: email.subject, htmlBody: email.html, body: email.text, name: SENDER_NAME });
+      MailApp.sendEmail({ to: email.to, subject: email.subject, htmlBody: email.html, body: email.text, name: SENDER_NAME, replyTo: REPLY_TO });
       sent.push(email.id);
     } catch (error) {
       failed.push({ id: email.id, error: String(error) });
