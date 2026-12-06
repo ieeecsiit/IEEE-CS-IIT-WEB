@@ -1,3 +1,6 @@
 # Copy to .dev.vars for `npm run dev:api`. Never commit .dev.vars.
 # Signs you in to the admin API as this email on localhost (there is no Cloudflare Access locally).
 DEV_ADMIN_EMAIL=you@iit.ac.lk
+
+# Local only: lets the email outbox be tested (production uses a Pages secret).
+OUTBOX_SECRET=local-dev-outbox-secret-only-for-tests-0123456789

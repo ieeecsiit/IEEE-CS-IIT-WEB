@@ -19,7 +19,7 @@ import {
   type FormDefinition,
   type FormField,
 } from "@/shared/forms";
-import type { Navigate } from "./admin-app";
+import { useMe, type Navigate } from "./admin-app";
 import { FormStatusBadge, publicFormUrl } from "./forms-list";
 import { api, ApiError, timeAgo, type AdminForm } from "./_lib/api";
 import { adminInput, Button, Card, Label, Spinner, useUi } from "./_components/ui";
@@ -45,11 +45,14 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
   const [notifyText, setNotifyText] = useState("");
   const [showPreview, setShowPreview] = useState(true);
   const [toggling, setToggling] = useState(false);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const me = useMe();
 
   const load = useCallback(
     () =>
-      api<{ form: AdminForm }>(`/forms/${formId}`).then(
-        ({ form }) => {
+      api<{ form: AdminForm; permissions: string[] }>(`/forms/${formId}`).then(
+        ({ form, permissions }) => {
+          setPermissions(permissions);
           const next = { slug: form.slug, definition: form.definition };
           setForm(form);
           setDraft(next);
@@ -194,6 +197,18 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
     );
   }
 
+  if (!permissions.includes("form.edit")) {
+    return (
+      <Card className="mx-auto mt-10 max-w-md p-8 text-center">
+        <p className="m-0 text-lg font-semibold">You can view this form&apos;s responses, but not edit it</p>
+        <p className="m-0 mt-2 mb-5 text-sm text-ink/60">Ask someone who can share this form to give you the Editor role.</p>
+        <Button variant="primary" onClick={() => navigate({ form: formId, tab: "responses" })}>
+          Go to responses
+        </Button>
+      </Card>
+    );
+  }
+
   const { settings, sections } = draft.definition;
   const fields = allFields(draft.definition);
 
@@ -217,7 +232,7 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
             <Button size="sm" onClick={() => setShowPreview((v) => !v)} className="max-[1180px]:hidden">
               {showPreview ? "Hide preview" : "Show preview"}
             </Button>
-            <Button size="sm" onClick={toggleOpen} disabled={toggling}>
+            <Button size="sm" onClick={toggleOpen} disabled={toggling || !permissions.includes("form.publish")}>
               {form.isOpen ? "Close form" : "Open form"}
             </Button>
             {dirty && (
@@ -497,6 +512,7 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
             + Add section
           </Button>
 
+          {me.isSuper && (
           <Card className="mt-6 flex flex-wrap items-center justify-between gap-4 p-5 ring-red-200">
             <div>
               <h2 className="m-0 text-sm font-semibold text-red-700">Delete form</h2>
@@ -506,6 +522,7 @@ export function FormEditor({ formId, navigate }: { formId: string; navigate: Nav
               Delete form…
             </Button>
           </Card>
+          )}
         </div>
 
         {showPreview && (

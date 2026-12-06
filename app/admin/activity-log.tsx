@@ -6,7 +6,7 @@ import { Card, Spinner } from "./_components/ui";
 
 type Entry = { at: string; actor: string; action: string; target: string; detail: string };
 
-const ACTIONS: Record<string, string> = {
+export const ACTIONS: Record<string, string> = {
   "form.create": "created a form",
   "form.save": "saved a form",
   "form.open": "opened a form",
@@ -19,6 +19,21 @@ const ACTIONS: Record<string, string> = {
   "response.contact": "changed an outreach stage",
   "response.withdraw": "withdrew their application",
   "backup.download": "downloaded a backup",
+  "access.denied": "tried to sign in without access",
+  "auth.first_signin": "signed in for the first time",
+  "access.grant": "shared a form with",
+  "access.change": "changed the role of",
+  "access.revoke": "removed form access for",
+  "user.invite": "invited",
+  "user.update": "updated the profile of",
+  "user.revoke": "revoked access for",
+  "user.restore": "restored access for",
+  "role.create": "created a role",
+  "role.update": "changed a role",
+  "role.delete": "deleted a role",
+  "team.create": "added a team",
+  "team.update": "renamed a team",
+  "team.delete": "deleted a team",
 };
 
 export function ActivityLog() {
@@ -49,6 +64,7 @@ export function ActivityLog() {
               <span className="w-44 shrink-0 text-[13px] text-ink/50 tabular-nums">{formatDate(entry.at)}</span>
               <span className="font-medium">{entry.actor}</span>
               <span className="text-ink/70">{ACTIONS[entry.action] ?? entry.action}</span>
+              {/^(access\.(grant|change|revoke)|user\.)/.test(entry.action) && entry.target && <span className="font-medium">{entry.target}</span>}
               {entry.detail && <span className="font-mono text-[12px] text-ink/50">{entry.detail}</span>}
             </div>
           ))}

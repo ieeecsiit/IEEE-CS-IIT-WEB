@@ -2,6 +2,7 @@ import type { AdminContext } from "../../../../_lib/env";
 import { errorResponse } from "../../../../_lib/http";
 import { audit } from "../../../../_lib/forms-db";
 import { loadResponses, responseColumns } from "../../../../_lib/responses";
+import { redactPersonal, requireFormPermission } from "../../../../_lib/auth";
 
 function cell(value: string) {
   // Stop spreadsheet apps from running answers like "=HYPERLINK(...)" as formulas.
@@ -14,7 +15,12 @@ function cell(value: string) {
 /** GET /api/admin/forms/:id/export?status=accepted: responses as CSV (UTF-8 with BOM, for Excel). */
 export const onRequestGet = async ({ env, params, request, data }: AdminContext) => {
   try {
-    const { form, versions, responses } = await loadResponses(env.DB, String(params.id));
+    const permissions = await requireFormPermission(env.DB, data.actor, String(params.id), "responses.export");
+    const loaded = await loadResponses(env.DB, String(params.id));
+    const { form, versions } = loaded;
+    const responses = permissions.has("responses.personal")
+      ? loaded.responses
+      : redactPersonal(loaded.responses, responseColumns(form.definition, versions));
     const url = new URL(request.url);
     const status = url.searchParams.get("status");
     const rows = status ? responses.filter((r) => r.status === status) : responses;

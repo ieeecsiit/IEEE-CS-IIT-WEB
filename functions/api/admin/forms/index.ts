@@ -1,11 +1,14 @@
 import type { AdminContext } from "../../../_lib/env";
 import { errorResponse, HttpError, json, now, readJson } from "../../../_lib/http";
 import { audit, formFromRow, getFormRow, type FormRow } from "../../../_lib/forms-db";
+import { allFormPermissions, requireSuper } from "../../../_lib/auth";
+import { ALL_PERMISSIONS } from "../../../../shared/permissions";
 import { blankForm, contactTemplate, isValidSlug, sanitizeDefinition, volunteerTemplate, type FormDefinition } from "../../../../shared/forms";
 
-/** GET /api/admin/forms: every form, with response counts by status. */
-export const onRequestGet = async ({ env }: AdminContext) => {
+/** GET /api/admin/forms: the forms this person can see (all for super admins), with response counts. */
+export const onRequestGet = async ({ env, data }: AdminContext) => {
   try {
+    const access = await allFormPermissions(env.DB, data.actor);
     const [forms, counts] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM forms ORDER BY created_at DESC"),
       env.DB.prepare("SELECT form_id, status, COUNT(*) AS n, MAX(created_at) AS latest FROM responses GROUP BY form_id, status"),
@@ -19,7 +22,9 @@ export const onRequestGet = async ({ env }: AdminContext) => {
       tally.set(row.form_id, entry);
     }
     return json({
-      forms: (forms.results as FormRow[]).map((row) => {
+      forms: (forms.results as FormRow[])
+        .filter((row) => data.actor.isSuper || access.has(row.id))
+        .map((row) => {
         const form = formFromRow(row);
         return {
           id: form.id,
@@ -33,6 +38,8 @@ export const onRequestGet = async ({ env }: AdminContext) => {
           updatedAt: form.updatedAt,
           updatedBy: form.updatedBy,
           responses: tally.get(form.id) ?? { total: 0, byStatus: {}, latest: null },
+          permissions: data.actor.isSuper ? ALL_PERMISSIONS : (access.get(form.id)?.permissions ?? []),
+          roleName: data.actor.isSuper ? "Super admin" : (access.get(form.id)?.roleName ?? ""),
         };
       }),
     });
@@ -44,6 +51,7 @@ export const onRequestGet = async ({ env }: AdminContext) => {
 /** POST /api/admin/forms { slug, from: "volunteer" | "contact" | "blank" | <form id to copy> } */
 export const onRequestPost = async ({ env, request, data }: AdminContext) => {
   try {
+    requireSuper(data.actor);
     const body = await readJson<{ slug?: string; from?: string; title?: string }>(request);
     const slug = String(body.slug ?? "").trim().toLowerCase();
     if (!isValidSlug(slug)) throw new HttpError(400, "The link name can only use lowercase letters, numbers and dashes.");

@@ -1,12 +1,14 @@
 import type { AdminContext } from "../../../_lib/env";
 import { errorResponse, HttpError } from "../../../_lib/http";
 import { safeFileName } from "../../../_lib/files";
+import { requireFormPermission } from "../../../_lib/auth";
 
 /** GET /api/admin/files/forms/<form>/<response>/<question>.<ext>[?download] */
-export const onRequestGet = async ({ env, params, request }: AdminContext) => {
+export const onRequestGet = async ({ env, params, request, data }: AdminContext) => {
   try {
     const key = (Array.isArray(params.path) ? params.path : [params.path]).join("/");
     if (!/^forms\/[\w-]+\/[\w-]+\/[\w-]+\.[a-z]+$/.test(key)) throw new HttpError(404, "File not found.");
+    await requireFormPermission(env.DB, data.actor, key.split("/")[1], "responses.personal");
     const object = await env.FILES.get(key);
     if (!object) throw new HttpError(404, "File not found.");
 

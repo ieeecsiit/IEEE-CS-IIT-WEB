@@ -2,10 +2,12 @@ import type { AdminContext } from "../../../../_lib/env";
 import { errorResponse, HttpError, json, now, readJson } from "../../../../_lib/http";
 import { audit, getFormRow, RESPONSE_STATUSES } from "../../../../_lib/forms-db";
 import { CONTACT_STAGES } from "../../../../../shared/forms";
+import { requireFormPermission } from "../../../../_lib/auth";
 
 /** POST /api/admin/forms/:id/bulk { ids: string[], status?, contactStatus? }: update many responses at once. */
 export const onRequestPost = async ({ env, params, request, data }: AdminContext) => {
   try {
+    await requireFormPermission(env.DB, data.actor, String(params.id), "responses.update");
     const form = await getFormRow(env.DB, String(params.id));
     const body = await readJson<{ ids?: unknown; status?: string; contactStatus?: string }>(request);
     const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id): id is string => typeof id === "string"))].slice(0, 2000) : [];

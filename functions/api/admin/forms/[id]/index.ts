@@ -3,11 +3,14 @@ import { errorResponse, HttpError, json, now, readJson } from "../../../../_lib/
 import { audit, deleteFiles, formFromRow, getFormRow } from "../../../../_lib/forms-db";
 import { isValidSlug, sanitizeDefinition } from "../../../../../shared/forms";
 import { recordStorage } from "../../../../_lib/budget";
+import { formPermissions, requireFormPermission, requireSuper } from "../../../../_lib/auth";
 
 /** GET /api/admin/forms/:id */
-export const onRequestGet = async ({ env, params }: AdminContext) => {
+export const onRequestGet = async ({ env, params, data }: AdminContext) => {
   try {
-    return json({ form: formFromRow(await getFormRow(env.DB, String(params.id))) });
+    const permissions = await formPermissions(env.DB, data.actor, String(params.id));
+    if (permissions.size === 0) throw new HttpError(404, "Form not found.");
+    return json({ form: formFromRow(await getFormRow(env.DB, String(params.id))), permissions: [...permissions] });
   } catch (error) {
     return errorResponse(error);
   }
@@ -20,6 +23,7 @@ export const onRequestGet = async ({ env, params }: AdminContext) => {
  */
 export const onRequestPut = async ({ env, params, request, data }: AdminContext) => {
   try {
+    await requireFormPermission(env.DB, data.actor, String(params.id), "form.edit");
     const row = await getFormRow(env.DB, String(params.id));
     const body = await readJson<{ definition?: unknown; slug?: string; baseVersion?: number }>(request);
     if (body.baseVersion !== row.version) {
@@ -74,6 +78,7 @@ export const onRequestPut = async ({ env, params, request, data }: AdminContext)
 /** PATCH /api/admin/forms/:id { isOpen } */
 export const onRequestPatch = async ({ env, params, request, data }: AdminContext) => {
   try {
+    await requireFormPermission(env.DB, data.actor, String(params.id), "form.publish");
     const row = await getFormRow(env.DB, String(params.id));
     const body = await readJson<{ isOpen?: boolean }>(request);
     if (typeof body.isOpen !== "boolean") throw new HttpError(400, "Nothing to change.");
@@ -90,6 +95,7 @@ export const onRequestPatch = async ({ env, params, request, data }: AdminContex
 /** DELETE /api/admin/forms/:id { confirmSlug }: the form, every response and every uploaded file. */
 export const onRequestDelete = async ({ env, params, request, data }: AdminContext) => {
   try {
+    requireSuper(data.actor);
     const row = await getFormRow(env.DB, String(params.id));
     const body = await readJson<{ confirmSlug?: string }>(request);
     if (body.confirmSlug !== row.slug) throw new HttpError(400, "Type the form's link name to confirm.");

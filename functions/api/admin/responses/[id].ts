@@ -3,6 +3,7 @@ import { errorResponse, HttpError, json, now, readJson } from "../../../_lib/htt
 import { audit, deleteFiles, RESPONSE_STATUSES, responseFromRow, type ResponseRow } from "../../../_lib/forms-db";
 import { CONTACT_STAGES } from "../../../../shared/forms";
 import { recordStorage } from "../../../_lib/budget";
+import { requireFormPermission } from "../../../_lib/auth";
 
 async function getResponse(db: D1Database, id: string) {
   const row = await db.prepare("SELECT * FROM responses WHERE id = ?").bind(id).first<ResponseRow>();
@@ -14,6 +15,7 @@ async function getResponse(db: D1Database, id: string) {
 export const onRequestPatch = async ({ env, params, request, data }: AdminContext) => {
   try {
     const row = await getResponse(env.DB, String(params.id));
+    await requireFormPermission(env.DB, data.actor, row.form_id, "responses.update");
     const body = await readJson<{ status?: string; contactStatus?: string; notes?: string }>(request);
     const status = body.status ?? row.status;
     if (!RESPONSE_STATUSES.includes(status as (typeof RESPONSE_STATUSES)[number])) throw new HttpError(400, "Unknown status.");
@@ -43,6 +45,7 @@ export const onRequestPatch = async ({ env, params, request, data }: AdminContex
 export const onRequestDelete = async ({ env, params, data }: AdminContext) => {
   try {
     const row = await getResponse(env.DB, String(params.id));
+    await requireFormPermission(env.DB, data.actor, row.form_id, "responses.delete");
     const files = responseFromRow(row).files;
     await env.DB.batch([
       env.DB.prepare("DELETE FROM responses WHERE id = ?").bind(row.id),

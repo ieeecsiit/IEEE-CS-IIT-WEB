@@ -230,6 +230,43 @@ New database changes go in `migrations/` (numbered SQL files). Apply them to pro
 Backups hold personal data: keep downloaded copies somewhere private. Uploaded files (photos, CVs)
 stay in R2 and aren't inside the JSON backups.
 
+### People, roles and sharing
+
+Deny by default: signing in with Google only gets someone past Cloudflare Access; the site then
+checks every admin request against its own list of people (`functions/_lib/auth.ts`). Anyone not on
+it, or revoked, sees "You're not allowed here", and the attempt is written to the activity log.
+
+- **Super admins** (the core committee) see and manage everything: every form, People, roles, teams,
+  activity and backups. The first 14 were seeded by `migrations/0004_people_roles_sharing.sql`.
+- **Everyone else** only sees forms shared with them, with a **role** per form. The built-in roles:
+  - *Viewer*: names and answers, without emails, phone numbers, birthdays, student numbers or files
+  - *Reviewer*: everything, plus status, outreach, notes and exports
+  - *Editor*: a reviewer who can also edit, open/close and share the form
+
+  Super admins can change these or add roles under **People → Roles**. Roles that can export or
+  share always include contact details, so they can't leak sideways. Nobody can hand out a role with
+  more permissions than they have on that form.
+- **Sharing:** the **Share** button on a form invites @iit.ac.lk emails with a role (like Google
+  Forms). New people get an email from ieeecs@iit.ac.lk.
+- **People:** invite people with committee teams (PV, DH, IO, LH, DEV, SEC; editable under
+  **People → Teams**), make or remove super admins, and revoke or restore access, one at a time or
+  in bulk. Revoking blocks sign-in immediately but keeps their shares, so restoring brings them back.
+  There must always be at least one super admin, and nobody can revoke themself.
+- **Profiles:** each person's teams, the forms they can access, what they did, and every change to
+  their access. Anyone can open their own profile from the top bar.
+
+Invitation emails are queued in the `outbox` table and sent by a Google Apps Script running in the
+ieeecs@iit.ac.lk account (`docs/apps-script/outbox.gs`; setup steps are at the top of that file).
+Cloudflare's free plan can only email pre-verified addresses, so this keeps sending free.
+
+**Cloudflare Access policy:** the "Committee admins" policy on the "IEEE CS Forms Admin" Access
+application must allow **Emails ending in `@iit.ac.lk`**, so invited people can sign in. Who gets in
+is then decided by the site.
+
+Tests: `node scripts/test-permissions.mjs` (with `dev:api` running) checks each role and the
+outsider case. Locally you can act as someone else by setting `localStorage["dev-user"]` to their
+email in the browser; the server only honours that on localhost.
+
 ## Running costs: $0
 
 Everything runs on free plans (checked under **Manage account → Billing → Subscriptions**):

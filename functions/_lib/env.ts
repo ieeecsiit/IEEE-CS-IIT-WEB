@@ -11,9 +11,11 @@ export type Env = {
   TURNSTILE_SECRET_KEY?: string;
   /** Local development only (.dev.vars): sign in to the admin API as this email on localhost. */
   DEV_ADMIN_EMAIL?: string;
+  /** Shared secret for the ieeecs@iit.ac.lk Apps Script that sends queued emails (docs/apps-script). */
+  OUTBOX_SECRET?: string;
 };
 
-export type AdminData = { email: string };
+export type AdminData = { email: string; actor: import("./auth").Actor };
 
 export type PublicContext = EventContext<Env, string, Record<string, unknown>>;
 export type AdminContext = EventContext<Env, string, AdminData>;

@@ -1,4 +1,5 @@
 import type { Answers, ContactStage, FormDefinition, StoredFile } from "@/shared/forms";
+import type { Permission } from "@/shared/permissions";
 
 export class ApiError extends Error {
   constructor(
@@ -10,6 +11,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Local development only: act as another person by setting localStorage "dev-user" to their email.
+ * The server ignores this header outside localhost.
+ */
+function devUserHeader(): Record<string, string> {
+  if (typeof window === "undefined" || !["localhost", "127.0.0.1"].includes(window.location.hostname)) return {};
+  const user = window.localStorage.getItem("dev-user");
+  return user ? { "x-dev-user": user } : {};
+}
+
 /** Calls the admin API. Throws ApiError; status 401 means the Access session has ended. */
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   let response: Response;
@@ -18,6 +29,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
       method: options.method ?? "GET",
       headers: {
         "x-admin-request": "1",
+        ...devUserHeader(),
         ...(options.body !== undefined ? { "content-type": "application/json" } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -56,6 +68,9 @@ export type FormSummary = {
   updatedAt: string;
   updatedBy: string;
   responses: { total: number; byStatus: Record<string, number>; latest: string | null };
+  /** What the signed-in person can do on this form. */
+  permissions: Permission[];
+  roleName: string;
 };
 
 export type AdminForm = {
@@ -103,3 +118,36 @@ export function timeAgo(iso: string | null | undefined) {
   if (seconds < 86400 * 7) return `${Math.floor(seconds / 86400)} d ago`;
   return formatDate(iso, false);
 }
+
+// --- People, roles, teams -----------------------------------------------------------------------
+
+export type Person = {
+  email: string;
+  name: string;
+  isSuperAdmin: boolean;
+  status: "active" | "revoked";
+  teams: string[];
+  invitedBy: string;
+  invitedAt: string;
+  firstSeenAt: string | null;
+  lastSeenAt: string | null;
+  formCount?: number;
+};
+
+export type Role = { id: string; name: string; description: string; permissions: Permission[]; inUse?: number; grantable?: boolean };
+export type Team = { id: string; name: string };
+
+export type AccessPerson = {
+  email: string;
+  name: string;
+  roleId: string;
+  grantedBy: string;
+  grantedAt: string;
+  status: "active" | "revoked";
+  teams: string[];
+  lastSeenAt: string | null;
+};
+
+export type AuditEntry = { at: string; actor: string; action: string; target: string; detail: string };
+
+export const can = (permissions: readonly Permission[] | undefined, permission: Permission) => !!permissions?.includes(permission);

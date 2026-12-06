@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Navigate } from "./admin-app";
-import { api, ApiError, formatDate, timeAgo, type FormSummary } from "./_lib/api";
+import { api, ApiError, can, formatDate, timeAgo, type FormSummary } from "./_lib/api";
+import { useMe } from "./admin-app";
+import { ShareDialog } from "./share-dialog";
 import { adminInput, Badge, Button, Card, Label, Modal, Spinner, useUi } from "./_components/ui";
 import { UsageWarning } from "./_components/usage-meter";
 
@@ -17,6 +19,8 @@ export function FormStatusBadge({ isOpen, acceptingResponses }: { isOpen: boolea
 }
 
 export function FormsList({ navigate }: { navigate: Navigate }) {
+  const me = useMe();
+  const [sharing, setSharing] = useState<FormSummary | null>(null);
   const [forms, setForms] = useState<FormSummary[] | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -66,14 +70,18 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight">Forms</h1>
-          <p className="m-0 mt-1 text-sm text-ink/55">Volunteer calls and other forms. Open forms are listed on the site&apos;s /volunteer page.</p>
+          <p className="m-0 mt-1 text-sm text-ink/55">
+            {me.isSuper ? "Volunteer calls and other forms. Open forms are listed on the site's /volunteer page." : "Forms shared with you."}
+          </p>
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          + New form
-        </Button>
+        {me.isSuper && (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            + New form
+          </Button>
+        )}
       </div>
 
-      <UsageWarning />
+      {me.isSuper && <UsageWarning />}
 
       {error && (
         <Card className="mb-4 flex items-center justify-between gap-4 p-4 text-sm text-red-700">
@@ -92,11 +100,17 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
 
       {forms && forms.length === 0 && (
         <Card className="px-6 py-14 text-center">
-          <p className="m-0 text-lg font-medium">No forms yet</p>
-          <p className="mx-auto mt-2 mb-6 max-w-sm text-sm text-ink/60">Start from the 2026/27 volunteering form and adjust it, or build one from scratch.</p>
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Create your first form
-          </Button>
+          <p className="m-0 text-lg font-medium">{me.isSuper ? "No forms yet" : "Nothing shared with you yet"}</p>
+          <p className="mx-auto mt-2 mb-6 max-w-sm text-sm text-ink/60">
+            {me.isSuper
+              ? "Start from the 2026/27 volunteering form and adjust it, or build one from scratch."
+              : "When a committee member shares a form with you, it shows up here and you get an email."}
+          </p>
+          {me.isSuper && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Create your first form
+            </Button>
+          )}
         </Card>
       )}
 
@@ -116,6 +130,7 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
                       {form.title}
                     </button>
                     <FormStatusBadge isOpen={form.isOpen} acceptingResponses={form.acceptingResponses} />
+                    {!me.isSuper && <Badge tone="blue">{form.roleName}</Badge>}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-ink/50">
                     <a href={publicFormUrl(form.slug)} target="_blank" rel="noopener noreferrer" className="font-mono hover:text-ink">
@@ -142,18 +157,29 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
                   <Button size="sm" onClick={() => navigate({ form: form.id, tab: "responses" })}>
                     Responses
                   </Button>
-                  <Button size="sm" onClick={() => navigate({ form: form.id, tab: "edit" })}>
-                    Edit
-                  </Button>
-                  <Button size="sm" variant={form.isOpen ? "secondary" : "primary"} disabled={busy === form.id} onClick={() => toggleOpen(form)}>
-                    {busy === form.id ? <Spinner /> : form.isOpen ? "Close" : "Open"}
-                  </Button>
+                  {can(form.permissions, "form.share") && (
+                    <Button size="sm" onClick={() => setSharing(form)}>
+                      Share
+                    </Button>
+                  )}
+                  {can(form.permissions, "form.edit") && (
+                    <Button size="sm" onClick={() => navigate({ form: form.id, tab: "edit" })}>
+                      Edit
+                    </Button>
+                  )}
+                  {can(form.permissions, "form.publish") && (
+                    <Button size="sm" variant={form.isOpen ? "secondary" : "primary"} disabled={busy === form.id} onClick={() => toggleOpen(form)}>
+                      {busy === form.id ? <Spinner /> : form.isOpen ? "Close" : "Open"}
+                    </Button>
+                  )}
                 </div>
               </Card>
             );
           })}
         </div>
       )}
+
+      {sharing && <ShareDialog open onClose={() => setSharing(null)} formId={sharing.id} formTitle={sharing.title} />}
 
       <NewFormDialog
         open={creating}

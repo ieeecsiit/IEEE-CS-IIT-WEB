@@ -1,5 +1,6 @@
 import type { Env } from "./env";
 import { HttpError } from "./http";
+import { devUser } from "./auth";
 
 /**
  * Verifies the Cloudflare Access token on admin requests.
@@ -48,7 +49,7 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 export async function requireAdmin(request: Request, env: Env): Promise<string> {
   // Local development: `wrangler pages dev` has no Access in front of it.
   if (env.DEV_ADMIN_EMAIL && LOCAL_HOSTS.has(new URL(request.url).hostname)) {
-    return env.DEV_ADMIN_EMAIL.toLowerCase();
+    return devUser(request, env) ?? env.DEV_ADMIN_EMAIL.toLowerCase();
   }
 
   const domain = env.CF_ACCESS_TEAM_DOMAIN?.replace(/^https?:\/\//, "").replace(/\/$/, "");

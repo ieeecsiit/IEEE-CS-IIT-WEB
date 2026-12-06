@@ -14,13 +14,15 @@ import {
   type FormField,
 } from "@/shared/forms";
 import { downloadText, googleContactsCsv } from "./_lib/google-contacts";
+import type { Permission } from "@/shared/permissions";
+import { ShareDialog } from "./share-dialog";
 import type { Navigate } from "./admin-app";
 import { FormStatusBadge, publicFormUrl } from "./forms-list";
-import { api, fileUrl, formatDate, STATUS_LABELS, STATUSES, timeAgo, type AdminForm, type AdminResponse, type ResponseStatus } from "./_lib/api";
+import { api, can, fileUrl, formatDate, STATUS_LABELS, STATUSES, timeAgo, type AdminForm, type AdminResponse, type ResponseStatus } from "./_lib/api";
 import { adminInput, Badge, Button, Card, Spinner, STATUS_TONES, useUi } from "./_components/ui";
 import { formatBytes } from "@/app/_components/forms/form-renderer";
 
-type Data = { form: AdminForm; versions: Record<number, FormDefinition>; responses: AdminResponse[]; withdrawn: number };
+type Data = { form: AdminForm; versions: Record<number, FormDefinition>; responses: AdminResponse[]; withdrawn: number; permissions: Permission[] };
 
 const CONTACT_TONES = { not_contacted: "neutral", contacted: "blue", replied: "amber", done: "green" } as const;
 
@@ -40,6 +42,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
   const [contactFilter, setContactFilter] = useState<ContactStage | "all">("all");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const load = useCallback(
     () =>
@@ -181,6 +184,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
   }
 
   const { form } = data;
+  const allowed = (p: Permission) => can(data.permissions, p);
   const selectedIndex = filtered.findIndex((r) => r.id === selected);
   const selectedResponse = selectedIndex >= 0 ? filtered[selectedIndex] : data.responses.find((r) => r.id === selected);
   const maxCount = Math.max(1, ...breakdownCounts.map(([, n]) => n));
@@ -201,15 +205,26 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
           <Button size="sm" onClick={refresh} disabled={loading}>
             {loading ? <Spinner /> : "Refresh"}
           </Button>
-          <a href={exportHref} className="inline-flex h-8 items-center rounded-lg bg-white px-3 text-[13px] font-medium ring-1 ring-black/12 hover:bg-black/[0.03]">
-            Export CSV{status !== "all" ? ` (${STATUS_LABELS[status]})` : ""}
-          </a>
-          <Button size="sm" onClick={() => exportContacts(filtered)} disabled={filtered.length === 0} title="A file for contacts.google.com: Import">
-            Google Contacts ({filtered.length})
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => navigate({ form: form.id, tab: "edit" })}>
-            Edit form
-          </Button>
+          {allowed("responses.export") && (
+            <>
+              <a href={exportHref} className="inline-flex h-8 items-center rounded-lg bg-white px-3 text-[13px] font-medium ring-1 ring-black/12 hover:bg-black/[0.03]">
+                Export CSV{status !== "all" ? ` (${STATUS_LABELS[status]})` : ""}
+              </a>
+              <Button size="sm" onClick={() => exportContacts(filtered)} disabled={filtered.length === 0} title="A file for contacts.google.com: Import">
+                Google Contacts ({filtered.length})
+              </Button>
+            </>
+          )}
+          {allowed("form.share") && (
+            <Button size="sm" onClick={() => setSharing(true)}>
+              Share
+            </Button>
+          )}
+          {allowed("form.edit") && (
+            <Button size="sm" variant="primary" onClick={() => navigate({ form: form.id, tab: "edit" })}>
+              Edit form
+            </Button>
+          )}
         </div>
       </div>
 
@@ -250,6 +265,8 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
       {pickedVisible.length > 0 && (
         <div className="sticky top-14 z-30 mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-white shadow-lg">
           <span className="text-sm font-medium">{pickedVisible.length} selected</span>
+          {allowed("responses.update") && (
+          <>
           <select
             aria-label="Set status"
             disabled={bulkBusy}
@@ -278,6 +295,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
               </option>
             ))}
           </select>
+          </>
+          )}
+          {allowed("responses.export") && (
           <button
             type="button"
             onClick={() => exportContacts(pickedVisible)}
@@ -285,6 +305,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
           >
             Export to Google Contacts
           </button>
+          )}
           {bulkBusy && <Spinner />}
           <button type="button" onClick={() => setPicked(new Set())} className="ml-auto cursor-pointer text-[13px] text-white/70 hover:text-white">
             Clear
@@ -449,6 +470,8 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
         )}
       </div>
 
+      {sharing && <ShareDialog open onClose={() => setSharing(false)} formId={form.id} formTitle={form.definition.settings.title} />}
+
       {selectedResponse && (
         <ResponseDrawer
           key={selectedResponse.id}
@@ -456,6 +479,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
           fields={fieldsForVersion(data.versions, selectedResponse.formVersion, form.definition)}
           allColumns={columns}
           position={selectedIndex >= 0 ? `${selectedIndex + 1} of ${filtered.length}` : ""}
+          permissions={data.permissions}
           onPrev={selectedIndex > 0 ? () => setSelected(filtered[selectedIndex - 1].id) : undefined}
           onNext={selectedIndex >= 0 && selectedIndex < filtered.length - 1 ? () => setSelected(filtered[selectedIndex + 1].id) : undefined}
           onClose={() => setSelected(null)}
@@ -483,9 +507,11 @@ type DrawerProps = {
   onClose: () => void;
   onChanged: (response: AdminResponse) => void;
   onDeleted: (id: string) => void;
+  permissions: Permission[];
 };
 
-function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext, onClose, onChanged, onDeleted }: DrawerProps) {
+function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext, onClose, onChanged, onDeleted, permissions }: DrawerProps) {
+  const canUpdate = can(permissions, "responses.update");
   const { toast, confirm } = useUi();
   const [notes, setNotes] = useState(response.notes);
   const [busy, setBusy] = useState(false);
@@ -564,7 +590,7 @@ function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext
               <button
                 key={s}
                 type="button"
-                disabled={busy}
+                disabled={busy || !canUpdate}
                 onClick={() => s !== response.status && patch({ status: s })}
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors disabled:opacity-60 ${
                   response.status === s ? "bg-ink text-white ring-ink" : "bg-white text-ink/65 ring-black/10 hover:text-ink"
@@ -581,7 +607,7 @@ function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext
               <button
                 key={c}
                 type="button"
-                disabled={busy}
+                disabled={busy || !canUpdate}
                 onClick={() => c !== response.contactStatus && patch({ contactStatus: c })}
                 className={`cursor-pointer rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 transition-colors disabled:opacity-60 ${
                   response.contactStatus === c ? "bg-sky-700 text-white ring-sky-700" : "bg-white text-ink/60 ring-black/10 hover:text-ink"
@@ -665,14 +691,20 @@ function ResponseDrawer({ response, fields, allColumns, position, onPrev, onNext
             <label htmlFor="notes" className="mb-1.5 block text-[13px] font-medium text-ink/70">
               Committee notes (private)
             </label>
-            <textarea id="notes" rows={4} className={`${adminInput} resize-y`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} />
+            <textarea id="notes" rows={4} readOnly={!canUpdate} className={`${adminInput} resize-y`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} />
             <div className="mt-2 flex items-center justify-between">
-              <Button size="sm" variant="primary" disabled={busy || notes === response.notes} onClick={() => patch({ notes })}>
-                Save notes
-              </Button>
-              <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700" onClick={del}>
-                Delete response
-              </Button>
+              {canUpdate ? (
+                <Button size="sm" variant="primary" disabled={busy || notes === response.notes} onClick={() => patch({ notes })}>
+                  Save notes
+                </Button>
+              ) : (
+                <span className="text-[12px] text-ink/45">Your role can view this response but not change it.</span>
+              )}
+              {can(permissions, "responses.delete") && (
+                <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700" onClick={del}>
+                  Delete response
+                </Button>
+              )}
             </div>
           </div>
         </div>
