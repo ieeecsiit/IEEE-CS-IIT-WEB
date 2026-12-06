@@ -10,7 +10,9 @@ export const onRequestGet = async ({ env, params }: PublicContext) => {
     const form = formFromRow(row);
     const { settings } = form.definition;
     if (!form.acceptingResponses) {
-      return json({ slug: form.slug, accepting: false, title: settings.title, closedMessage: settings.closedMessage });
+      // Open but scheduled for later: say when, so people can come back.
+      const opensAt = form.isOpen && settings.opensAt && new Date(settings.opensAt) > new Date() ? settings.opensAt : null;
+      return json({ slug: form.slug, accepting: false, title: settings.title, closedMessage: settings.closedMessage, opensAt });
     }
     return json({ slug: form.slug, accepting: true, version: form.version, definition: form.definition });
   } catch (error) {

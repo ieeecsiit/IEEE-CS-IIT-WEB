@@ -50,7 +50,7 @@ function TeamCard({ member }: { member: TeamMember }) {
         )}
       </div>
       <div className="px-2.5 py-[25px] text-center">
-        <h4 className="m-0 text-[22px] leading-[1.2] font-bold text-[#1a1a1a]">{member.name}</h4>
+        <h3 className="m-0 text-[22px] leading-[1.2] font-bold text-[#1a1a1a]">{member.name}</h3>
         {member.role && <div className="mt-2 text-sm font-medium tracking-[1px] text-[#666] uppercase">{member.role}</div>}
       </div>
     </div>

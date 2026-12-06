@@ -15,11 +15,11 @@ export function WhoWeAre() {
           <Reveal from="left">
             <div className="mb-[30px] flex items-center text-black">
               <SiteImage src="/images/plus.webp" alt="" sizes="70px" className="w-[70px]" />
-              <h4 className={`${heading} ml-[30px]`}>
+              <h3 className={`${heading} ml-[30px]`}>
                 Our
                 <br />
                 Mission
-              </h4>
+              </h3>
             </div>
             <div className="flex items-center rounded-[10px] border border-line p-2.5 max-xs:block">
               <div className="flex flex-col">
@@ -39,11 +39,11 @@ export function WhoWeAre() {
           </Reveal>
           <Reveal from="right">
             <div className="mb-[30px] flex items-center justify-end text-black">
-              <h4 className={`${heading} mr-[30px] text-right`}>
+              <h3 className={`${heading} mr-[30px] text-right`}>
                 Our
                 <br />
                 vision
-              </h4>
+              </h3>
               <SiteImage src="/images/plus.webp" alt="" sizes="70px" className="w-[70px]" />
             </div>
             <div className="flex items-center rounded-[10px] border border-line p-2.5 max-xs:block">

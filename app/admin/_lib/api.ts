@@ -62,6 +62,7 @@ export type FormSummary = {
   title: string;
   isOpen: boolean;
   acceptingResponses: boolean;
+  opensAt: string | null;
   closesAt: string | null;
   version: number;
   createdAt: string;

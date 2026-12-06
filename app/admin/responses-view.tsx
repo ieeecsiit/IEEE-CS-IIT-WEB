@@ -16,7 +16,8 @@ import {
 import { downloadText, googleContactsCsv } from "./_lib/google-contacts";
 import type { Permission } from "@/shared/permissions";
 import { ShareDialog } from "./share-dialog";
-import { LinkDialog } from "./link-dialog";
+import { LinkDialog, shortLink } from "./link-dialog";
+import { StatsDialog } from "./stats-dialog";
 import type { Navigate } from "./admin-app";
 import { FormStatusBadge, publicFormUrl } from "./forms-list";
 import { api, can, fileUrl, formatDate, STATUS_LABELS, STATUSES, timeAgo, type AdminForm, type AdminResponse, type ResponseStatus } from "./_lib/api";
@@ -45,6 +46,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
   const [bulkBusy, setBulkBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [stats, setStats] = useState(false);
 
   const load = useCallback(
     () =>
@@ -199,9 +201,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
           ← Forms
         </button>
         <h1 className="m-0 text-xl leading-tight font-semibold tracking-tight">{form.definition.settings.title}</h1>
-        <FormStatusBadge isOpen={form.isOpen} acceptingResponses={form.acceptingResponses} />
+        <FormStatusBadge isOpen={form.isOpen} acceptingResponses={form.acceptingResponses} opensAt={form.definition.settings.opensAt} />
         <a href={publicFormUrl(form.slug)} target="_blank" rel="noopener noreferrer" className="font-mono text-[13px] text-ink/45 hover:text-ink">
-          /volunteer?f={form.slug} ↗
+          {shortLink(form.slug).replace(/^https?:\/\//, "")} ↗
         </a>
         <div className="ml-auto flex gap-2">
           <Button size="sm" onClick={refresh} disabled={loading}>
@@ -217,6 +219,9 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
               </Button>
             </>
           )}
+          <Button size="sm" onClick={() => setStats(true)}>
+            📊 Stats
+          </Button>
           <Button size="sm" onClick={() => setLinking(true)}>
             🔗 Link
           </Button>
@@ -476,6 +481,7 @@ export function ResponsesView({ formId, navigate }: { formId: string; navigate: 
       </div>
 
       {sharing && <ShareDialog open onClose={() => setSharing(false)} formId={form.id} formTitle={form.definition.settings.title} />}
+      {stats && <StatsDialog open onClose={() => setStats(false)} formId={form.id} title={form.definition.settings.title} />}
       {linking && <LinkDialog open onClose={() => setLinking(false)} slug={form.slug} title={form.definition.settings.title} isOpen={form.acceptingResponses} />}
 
       {selectedResponse && (

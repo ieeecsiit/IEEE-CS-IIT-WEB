@@ -18,10 +18,10 @@ function linkify(text: string): ReactNode[] {
  * Renders admin-written plain text: blank lines split paragraphs, "- " or "* " lines become
  * bullets, and URLs become links. Never interprets HTML.
  */
-export function RichText({ text, className = "" }: { text: string; className?: string }) {
+export function RichText({ text, className = "", scrollable }: { text: string; className?: string; scrollable?: boolean }) {
   const blocks = text.replace(/\r\n/g, "\n").trim().split(/\n\s*\n/);
   return (
-    <div className={`flex flex-col gap-4 ${className}`}>
+    <div className={`flex flex-col gap-4 ${className}`} {...(scrollable ? { tabIndex: 0, role: "region", "aria-label": "About this form" } : {})}>
       {blocks.map((block, index) => {
         const lines = block.split("\n");
         if (lines.every((line) => /^\s*[-*•]\s+/.test(line))) {

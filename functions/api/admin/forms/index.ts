@@ -32,6 +32,7 @@ export const onRequestGet = async ({ env, data }: AdminContext) => {
           title: form.definition.settings.title,
           isOpen: form.isOpen,
           acceptingResponses: form.acceptingResponses,
+          opensAt: form.definition.settings.opensAt,
           closesAt: form.definition.settings.closesAt,
           version: form.version,
           createdAt: form.createdAt,

@@ -53,6 +53,10 @@ npm run images
 This converts them to WebP (max 1920px, under 1 MB) and refreshes `app/_data/image-sizes.json`,
 which `<SiteImage>` uses for image dimensions.
 
+Each build also makes smaller copies of these images (`scripts/image-variants.mjs`, into
+`public/_img/<width>/`, not committed), and `image-loader.ts` points `next/image` at the right one,
+so a 70px icon doesn't download a 1920px file.
+
 ## Events
 
 Events are managed in the IEEE Student Branch site's CMS (`/admin` on that site), not in this repo.
@@ -275,6 +279,34 @@ Every form has a short link, `csieeeiit.cloud/f/<link-name>` (`functions/f/[slug
 panel, the **Link** button on a form copies it, makes a QR code for posters, and gives a ready-made
 WhatsApp message. Link previews on WhatsApp, Instagram and LinkedIn show the form's title and the first
 paragraph of its intro, and opening the link plays the site's opening animation before the form.
+
+### Version history
+
+Every save of a form is kept. **History** in the form editor lists the saves (who and when), says what
+changed in each (questions added, removed or edited, settings changed), and previews any version.
+**Restore** loads an old version into the editor as unsaved changes; saving it makes a new version,
+so nothing is ever lost. Code changes can be rolled back from Cloudflare Pages → Deployments.
+
+### Scheduled opening
+
+**Opens at** in the form editor: open the form as usual and it starts taking responses at that time.
+Until then the link shows a countdown and loads the form by itself when it opens, and link previews
+say when it opens. The forms list shows the form as "Opens …".
+
+### Confirmation email to applicants
+
+Turn on **Email applicants a copy of their answers** to send each applicant their answers (and their
+private edit link, if editing is on) at the form's first Email question. It goes through the same
+Apps Script outbox as invites, from ieeecs@iit.ac.lk. To stop the form being used to flood someone's
+inbox, an address gets at most 3 confirmations a day, and at most 400 go out a day in total.
+
+### Form stats
+
+**📊 Stats** on a form's responses page: how many people opened it, started answering and submitted
+(last 7, 30 or 90 days), responses per day, and where people came from. The QR code, the WhatsApp
+message and the **Copy for** links in the Link dialog are tagged (`/f/<link-name>?s=qr`, `wa`, `ig`,
+`li`, `fb`, `email`); other visits are sorted by the referring site. Counting is anonymous (no cookies
+or identifiers) and done by the form page, so link-preview bots aren't counted.
 
 ### Committee on the About page
 

@@ -13,8 +13,11 @@ export function publicFormUrl(slug: string) {
   return `${typeof window === "undefined" ? "" : window.location.origin}/volunteer?f=${encodeURIComponent(slug)}`;
 }
 
-export function FormStatusBadge({ isOpen, acceptingResponses }: { isOpen: boolean; acceptingResponses: boolean }) {
+export function FormStatusBadge({ isOpen, acceptingResponses, opensAt }: { isOpen: boolean; acceptingResponses: boolean; opensAt?: string | null }) {
   if (acceptingResponses) return <Badge tone="green">● Open</Badge>;
+  if (isOpen && opensAt && new Date(opensAt) > new Date()) {
+    return <Badge tone="amber">Opens {new Date(opensAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</Badge>;
+  }
   if (isOpen) return <Badge tone="amber">Deadline passed</Badge>;
   return <Badge>Closed</Badge>;
 }
@@ -131,7 +134,7 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
                     >
                       {form.title}
                     </button>
-                    <FormStatusBadge isOpen={form.isOpen} acceptingResponses={form.acceptingResponses} />
+                    <FormStatusBadge isOpen={form.isOpen} acceptingResponses={form.acceptingResponses} opensAt={form.opensAt} />
                     {!me.isSuper && <Badge tone="blue">{form.roleName}</Badge>}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-ink/50">

@@ -22,25 +22,47 @@ type State =
   | { phase: "error"; message: string }
   | { phase: "pick"; forms: OpenForm[] }
   | { phase: "none" }
-  | { phase: "closed"; slug: string; title: string; message: string; applied: { id: string; token: string } | null }
+  | {
+      phase: "closed";
+      slug: string;
+      title: string;
+      message: string;
+      applied: { id: string; token: string } | null;
+    }
+  | { phase: "upcoming"; slug: string; title: string; opensAt: string }
   | { phase: "form"; form: LoadedForm; edit?: EditSession }
   | { phase: "done"; result: FillResult; slug: string };
 
-async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<T> {
+async function getJson<T>(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const response = await fetch(url, { cache: "no-store", headers });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(data.error ?? "Something went wrong."), { status: response.status });
+  if (!response.ok)
+    throw Object.assign(new Error(data.error ?? "Something went wrong."), {
+      status: response.status,
+    });
   return data as T;
 }
 
 /** Reads a private edit link (#edit=<id>.<token>), remembers it on this device and removes it from the address bar. */
 function takeEditLink(slug: string | null) {
-  const match = window.location.hash.match(/^#edit=([0-9a-f-]{36})\.([\w-]{20,100})$/i);
+  const match = window.location.hash.match(
+    /^#edit=([0-9a-f-]{36})\.([\w-]{20,100})$/i,
+  );
   if (!match || !slug) return;
   try {
-    localStorage.setItem(`ieeecs-form-applied:${slug}`, JSON.stringify({ id: match[1], token: match[2], at: Date.now() }));
+    localStorage.setItem(
+      `ieeecs-form-applied:${slug}`,
+      JSON.stringify({ id: match[1], token: match[2], at: Date.now() }),
+    );
   } catch {}
-  history.replaceState(null, "", window.location.pathname + window.location.search);
+  history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search,
+  );
 }
 
 /** Works out what to show: the open form (or the person's own application), a list, or why there's nothing. */
@@ -54,20 +76,63 @@ async function fetchState(slugParam: string | null): Promise<State> {
       slug = forms[0].slug;
     }
     const data = await getJson<
-      { accepting: true; slug: string; version: number; definition: FormDefinition } | { accepting: false; title: string; closedMessage: string }
+      | {
+          accepting: true;
+          slug: string;
+          version: number;
+          definition: FormDefinition;
+        }
+      | {
+          accepting: false;
+          title: string;
+          closedMessage: string;
+          opensAt?: string | null;
+        }
     >(`/api/forms/${encodeURIComponent(slug)}`);
     const applied = readApplied(slug);
 
-    if (!data.accepting) return { phase: "closed", slug, title: data.title, message: data.closedMessage, applied };
-    const form: LoadedForm = { slug: data.slug, version: data.version, definition: data.definition };
+    if (!data.accepting && data.opensAt)
+      return {
+        phase: "upcoming",
+        slug,
+        title: data.title,
+        opensAt: data.opensAt,
+      };
+    if (!data.accepting)
+      return {
+        phase: "closed",
+        slug,
+        title: data.title,
+        message: data.closedMessage,
+        applied,
+      };
+    const form: LoadedForm = {
+      slug: data.slug,
+      version: data.version,
+      definition: data.definition,
+    };
     if (!applied) return { phase: "form", form };
 
     try {
-      const own = await getJson<{ id: string; answers: EditSession["answers"]; files: EditSession["files"]; canEdit: boolean }>(
-        `/api/forms/${encodeURIComponent(slug)}/responses/${applied.id}`,
-        { "x-edit-token": applied.token },
-      );
-      return { phase: "form", form, edit: { id: own.id, token: applied.token, answers: own.answers, files: own.files, canEdit: own.canEdit } };
+      const own = await getJson<{
+        id: string;
+        answers: EditSession["answers"];
+        files: EditSession["files"];
+        canEdit: boolean;
+      }>(`/api/forms/${encodeURIComponent(slug)}/responses/${applied.id}`, {
+        "x-edit-token": applied.token,
+      });
+      return {
+        phase: "form",
+        form,
+        edit: {
+          id: own.id,
+          token: applied.token,
+          answers: own.answers,
+          files: own.files,
+          canEdit: own.canEdit,
+        },
+      };
     } catch (error) {
       // The committee removed it, or it was withdrawn: start fresh.
       if ((error as { status?: number }).status === 404) clearApplied(slug);
@@ -75,8 +140,16 @@ async function fetchState(slugParam: string | null): Promise<State> {
     }
   } catch (error) {
     const status = (error as { status?: number }).status;
-    if (status === 404) return { phase: "error", message: "We couldn't find that form. It may have been removed." };
-    return { phase: "error", message: "We couldn't load the form. Check your connection and try again." };
+    if (status === 404)
+      return {
+        phase: "error",
+        message: "We couldn't find that form. It may have been removed.",
+      };
+    return {
+      phase: "error",
+      message:
+        "We couldn't load the form. Check your connection and try again.",
+    };
   }
 }
 
@@ -111,7 +184,11 @@ export function VolunteerForm() {
     case "error":
       return (
         <Notice title="Something went wrong" message={state.message}>
-          <button type="button" onClick={() => reload(slugParam)} className={primaryButton}>
+          <button
+            type="button"
+            onClick={() => reload(slugParam)}
+            className={primaryButton}
+          >
             Try again
           </button>
         </Notice>
@@ -130,13 +207,31 @@ export function VolunteerForm() {
     case "closed":
       return (
         <Notice title={state.title} message={state.message}>
-          {state.applied && <WithdrawClosed slug={state.slug} applied={state.applied} onDone={(result) => setState({ phase: "done", result, slug: state.slug })} />}
+          {state.applied && (
+            <WithdrawClosed
+              slug={state.slug}
+              applied={state.applied}
+              onDone={(result) =>
+                setState({ phase: "done", result, slug: state.slug })
+              }
+            />
+          )}
         </Notice>
+      );
+    case "upcoming":
+      return (
+        <Upcoming
+          title={state.title}
+          opensAt={state.opensAt}
+          onOpen={() => reload(state.slug)}
+        />
       );
     case "pick":
       return (
         <div className="max-w-3xl">
-          <p className="m-0 mb-6 text-xl leading-snug font-light text-ink/70">We have more than one call open. Pick the one you want to apply for:</p>
+          <p className="m-0 mb-6 text-xl leading-snug font-light text-ink/70">
+            We have more than one call open. Pick the one you want to apply for:
+          </p>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {state.forms.map((form) => (
               <li key={form.slug}>
@@ -146,7 +241,11 @@ export function VolunteerForm() {
                 >
                   <span>
                     {form.title}
-                    {form.closesAt && <span className="mt-1 block text-sm font-light text-ink/55">Closes {new Date(form.closesAt).toLocaleString()}</span>}
+                    {form.closesAt && (
+                      <span className="mt-1 block text-sm font-light text-ink/70">
+                        Closes {new Date(form.closesAt).toLocaleString()}
+                      </span>
+                    )}
                   </span>
                   <span aria-hidden className="text-brand">
                     →
@@ -165,20 +264,30 @@ export function VolunteerForm() {
       return (
         <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-x-[clamp(2rem,6vw,6rem)] gap-y-12 max-md:mx-auto max-md:max-w-[680px] max-md:grid-cols-1">
           <aside className="md:sticky md:top-28">
-            <h2 className="m-0 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-ink">{settings.title}</h2>
+            <h2 className="m-0 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-ink">
+              {settings.title}
+            </h2>
             {settings.closesAt && (
               <p className="mt-4 mb-0 inline-block rounded-full bg-glow/60 px-4 py-2 text-sm leading-none font-medium text-ink">
-                Closes {new Date(settings.closesAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                Closes{" "}
+                {new Date(settings.closesAt).toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
               </p>
             )}
             {settings.intro && (
-              <a href="#apply" className="mt-5 inline-block text-base font-medium text-ink underline decoration-brand decoration-2 underline-offset-[6px] md:hidden">
+              <a
+                href="#apply"
+                className="mt-5 inline-block text-base font-medium text-ink underline decoration-brand decoration-2 underline-offset-[6px] md:hidden"
+              >
                 {edit ? "Jump to your application ↓" : "Jump to the form ↓"}
               </a>
             )}
             {settings.intro && (
               <RichText
                 text={settings.intro}
+                scrollable
                 className="mt-6 max-h-none text-base leading-relaxed font-light text-ink/75 md:max-h-[calc(100vh-14rem)] md:overflow-y-auto md:pr-4"
               />
             )}
@@ -200,22 +309,109 @@ export function VolunteerForm() {
   }
 }
 
-function Notice({ title, message, tone, children }: { title: string; message: string; tone?: "success"; children?: React.ReactNode }) {
+function Notice({
+  title,
+  message,
+  tone,
+  children,
+}: {
+  title: string;
+  message: string;
+  tone?: "success";
+  children?: React.ReactNode;
+}) {
   return (
-    <div role="status" className="max-w-2xl rounded-[28px] bg-glow/45 px-[clamp(1.5rem,4vw,3rem)] py-[clamp(2rem,5vw,3.5rem)]">
+    <div
+      role="status"
+      className="max-w-2xl rounded-[28px] bg-glow/45 px-[clamp(1.5rem,4vw,3rem)] py-[clamp(2rem,5vw,3.5rem)]"
+    >
       {tone === "success" && (
-        <span aria-hidden className="mb-6 grid size-14 place-items-center rounded-full bg-brand text-2xl text-ink">
+        <span
+          aria-hidden
+          className="mb-6 grid size-14 place-items-center rounded-full bg-brand text-2xl text-ink"
+        >
           ✓
         </span>
       )}
-      <h2 className="m-0 text-[clamp(1.8rem,3.5vw,2.6rem)] leading-tight font-medium tracking-tight text-ink">{title}</h2>
-      <p className="mt-4 mb-0 text-lg leading-relaxed font-light text-ink/75">{message}</p>
+      <h2 className="m-0 text-[clamp(1.8rem,3.5vw,2.6rem)] leading-tight font-medium tracking-tight text-ink">
+        {title}
+      </h2>
+      <p className="mt-4 mb-0 text-lg leading-relaxed font-light text-ink/75">
+        {message}
+      </p>
       {children && <div className="mt-8">{children}</div>}
     </div>
   );
 }
 
-function Done({ result, onAgain }: { result: FillResult; onAgain: () => void }) {
+/** "Opens on …" with a live countdown; loads the form by itself when the time comes. */
+function Upcoming({
+  title,
+  opensAt,
+  onOpen,
+}: {
+  title: string;
+  opensAt: string;
+  onOpen: () => void;
+}) {
+  const target = new Date(opensAt).getTime();
+  const [left, setLeft] = useState(() => target - Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const ms = target - Date.now();
+      setLeft(ms);
+      if (ms <= 0) {
+        window.clearInterval(timer);
+        // A moment's grace so the server agrees it's open.
+        window.setTimeout(onOpen, 1500);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [target, onOpen]);
+
+  const s = Math.max(0, Math.floor(left / 1000));
+  const parts = [
+    { n: Math.floor(s / 86400), label: "days" },
+    { n: Math.floor((s % 86400) / 3600), label: "hours" },
+    { n: Math.floor((s % 3600) / 60), label: "minutes" },
+    { n: s % 60, label: "seconds" },
+  ];
+  return (
+    <Notice
+      title={title}
+      message={`Applications open on ${new Date(opensAt).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}. Keep this page open, or come back then: the form appears here by itself.`}
+    >
+      <div
+        className="flex flex-wrap gap-3"
+        role="timer"
+        aria-live="off"
+        aria-label="Time until the form opens"
+      >
+        {parts.map((p) => (
+          <div
+            key={p.label}
+            className="min-w-[84px] rounded-2xl bg-white px-4 py-3 text-center"
+          >
+            <span className="block text-[2rem] leading-none font-medium tabular-nums text-ink">
+              {String(p.n).padStart(2, "0")}
+            </span>
+            <span className="mt-1 block text-xs tracking-wide text-ink/70 uppercase">
+              {p.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Notice>
+  );
+}
+
+function Done({
+  result,
+  onAgain,
+}: {
+  result: FillResult;
+  onAgain: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   if (result.kind === "withdrawn") {
     return (
@@ -236,20 +432,39 @@ function Done({ result, onAgain }: { result: FillResult; onAgain: () => void }) 
     );
   }
   return (
-    <Notice title="Application received" message={result.message} tone="success">
+    <Notice
+      title="Application received"
+      message={result.message}
+      tone="success"
+    >
+      {result.emailed && (
+        <p className="m-0 mb-6 text-[15px] leading-relaxed font-light text-ink/70">
+          We&apos;ve emailed a copy{result.editLink ? " and this link" : ""} to{" "}
+          <strong className="font-medium text-ink">{result.emailed}</strong>. It
+          can take a few minutes; check spam if you don&apos;t see it.
+        </p>
+      )}
       {result.editLink && (
         <div className="mb-8 rounded-2xl bg-white p-5">
-          <p className="m-0 text-base font-medium text-ink">Need to change something later?</p>
+          <p className="m-0 text-base font-medium text-ink">
+            Need to change something later?
+          </p>
           <p className="m-0 mt-1 text-[15px] leading-relaxed font-light text-ink/70">
-            This is your private link to view, edit or withdraw your application while the call is open. Keep it to yourself: anyone with
-            it can change your application. It also works from this device without the link.
+            This is your private link to view, edit or withdraw your application
+            while the call is open. Keep it to yourself: anyone with it can
+            change your application. It also works from this device without the
+            link.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <code className="min-w-0 flex-1 truncate rounded-lg bg-black/[0.05] px-3 py-2.5 font-mono text-[13px] text-ink/80">{result.editLink}</code>
+            <code className="min-w-0 flex-1 truncate rounded-lg bg-black/[0.05] px-3 py-2.5 font-mono text-[13px] text-ink/80">
+              {result.editLink}
+            </code>
             <button
               type="button"
               onClick={() => {
-                void navigator.clipboard?.writeText(result.editLink!).then(() => setCopied(true));
+                void navigator.clipboard
+                  ?.writeText(result.editLink!)
+                  .then(() => setCopied(true));
               }}
               className="cursor-pointer rounded-full bg-ink px-5 py-2.5 text-[15px] font-medium text-white hover:bg-brand hover:text-ink"
             >
@@ -265,30 +480,53 @@ function Done({ result, onAgain }: { result: FillResult; onAgain: () => void }) 
   );
 }
 
-function WithdrawClosed({ slug, applied, onDone }: { slug: string; applied: { id: string; token: string }; onDone: (result: FillResult) => void }) {
+function WithdrawClosed({
+  slug,
+  applied,
+  onDone,
+}: {
+  slug: string;
+  applied: { id: string; token: string };
+  onDone: (result: FillResult) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
     <div className="rounded-2xl bg-white p-5">
       <p className="m-0 text-[15px] leading-relaxed font-light text-ink/70">
-        You applied from this device. Applications can&apos;t be changed after the call closes, but you can still withdraw yours.
+        You applied from this device. Applications can&apos;t be changed after
+        the call closes, but you can still withdraw yours.
       </p>
       {error && <p className="m-0 mt-3 text-[15px] text-red-600">{error}</p>}
       <button
         type="button"
         disabled={busy}
         onClick={async () => {
-          if (!window.confirm("Withdraw your application? Your answers and files will be deleted. This can't be undone.")) return;
+          if (
+            !window.confirm(
+              "Withdraw your application? Your answers and files will be deleted. This can't be undone.",
+            )
+          )
+            return;
           setBusy(true);
-          const response = await fetch(`/api/forms/${encodeURIComponent(slug)}/responses/${applied.id}`, {
-            method: "DELETE",
-            headers: { "x-edit-token": applied.token },
-          }).catch(() => null);
+          const response = await fetch(
+            `/api/forms/${encodeURIComponent(slug)}/responses/${applied.id}`,
+            {
+              method: "DELETE",
+              headers: { "x-edit-token": applied.token },
+            },
+          ).catch(() => null);
           setBusy(false);
           if (response && (response.ok || response.status === 404)) {
             clearApplied(slug);
-            onDone({ kind: "withdrawn", message: "Your application has been withdrawn and deleted." });
-          } else setError("We couldn't withdraw it. Check your connection and try again.");
+            onDone({
+              kind: "withdrawn",
+              message: "Your application has been withdrawn and deleted.",
+            });
+          } else
+            setError(
+              "We couldn't withdraw it. Check your connection and try again.",
+            );
         }}
         className="mt-4 cursor-pointer rounded-full px-5 py-2.5 text-[15px] font-medium text-red-600 ring-1 ring-red-200 hover:bg-red-50 disabled:opacity-60"
       >

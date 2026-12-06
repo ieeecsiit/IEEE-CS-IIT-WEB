@@ -116,7 +116,7 @@ function Field({ field, value, file, error, onAnswer, onFile, disabled }: FieldP
         {field.required && <span className="sr-only"> (required)</span>}
       </Label>
       {field.help && (
-        <p id={helpId} className="-mt-1 m-0 text-[15px] leading-snug font-light text-ink/60">
+        <p id={helpId} className="-mt-1 m-0 text-[15px] leading-snug font-light text-ink/70">
           {field.help}
         </p>
       )}
@@ -342,7 +342,7 @@ function FileInput({
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base leading-snug font-normal text-ink">{file.name}</span>
-            <span className="block text-sm leading-snug font-light text-ink/55">{formatBytes(file.size)}</span>
+            <span className="block text-sm leading-snug font-light text-ink/70">{formatBytes(file.size)}</span>
           </span>
           <button
             type="button"
@@ -368,7 +368,7 @@ function FileInput({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base leading-snug font-normal text-ink">{existing.name}</span>
-            <span className="block text-sm leading-snug font-light text-ink/55">Already uploaded · {formatBytes(existing.size)}</span>
+            <span className="block text-sm leading-snug font-light text-ink/70">Already uploaded · {formatBytes(existing.size)}</span>
           </span>
           <button
             type="button"
@@ -389,7 +389,7 @@ function FileInput({
           >
             Choose file
           </button>
-          <span className="text-sm leading-snug font-light text-ink/55">
+          <span className="text-sm leading-snug font-light text-ink/70">
             {kinds}, up to {field.maxSizeMB || MAX_FILE_MB} MB
           </span>
         </>

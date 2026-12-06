@@ -1,5 +1,6 @@
 import type { PublicContext } from "../_lib/env";
 import { formFromRow, type FormRow } from "../_lib/forms-db";
+import { STAT_SOURCES } from "../_lib/stats";
 
 /**
  * GET /f/:slug: the short link to share a form (posters, WhatsApp, Instagram).
@@ -24,6 +25,9 @@ function summary(intro: string) {
 export const onRequestGet = async ({ env, params, request }: PublicContext) => {
   const origin = new URL(request.url).origin;
   const slug = String(params.slug).toLowerCase().slice(0, 60);
+  // ?s=qr / wa / ig …: where the link was shared, for the form's stats.
+  const s = new URL(request.url).searchParams.get("s") ?? "";
+  const source = (STAT_SOURCES as readonly string[]).includes(s) ? s : "";
   let title = "Volunteer with IEEE CS SBC of IIT";
   let description = "Apply online with the IEEE Computer Society Student Branch Chapter of IIT.";
   let target = "/volunteer?intro";
@@ -34,9 +38,14 @@ export const onRequestGet = async ({ env, params, request }: PublicContext) => {
       const form = formFromRow(row);
       const settings = form.definition.settings;
       title = settings.title;
-      description = form.acceptingResponses ? summary(settings.intro) : settings.closedMessage || "This form is closed.";
+      const upcoming = form.isOpen && settings.opensAt && new Date(settings.opensAt) > new Date();
+      description = form.acceptingResponses
+        ? summary(settings.intro)
+        : upcoming
+          ? `Opens ${new Date(settings.opensAt!).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Colombo" })} (Sri Lanka time). ${summary(settings.intro)}`.slice(0, 200)
+          : settings.closedMessage || "This form is closed.";
       // Contact form: send people to the Contact page instead.
-      target = slug === "contact" ? "/contact" : `/volunteer?f=${encodeURIComponent(form.slug)}&intro`;
+      target = slug === "contact" ? "/contact" : `/volunteer?f=${encodeURIComponent(form.slug)}&intro${source ? `&s=${source}` : ""}`;
     }
   } catch {
     // Database hiccup: still send people to the volunteer page.

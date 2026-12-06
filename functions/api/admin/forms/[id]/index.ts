@@ -114,6 +114,7 @@ export const onRequestDelete = async ({ env, params, request, data }: AdminConte
     await env.DB.batch([
       env.DB.prepare("DELETE FROM responses WHERE form_id = ?").bind(row.id),
       env.DB.prepare("DELETE FROM form_versions WHERE form_id = ?").bind(row.id),
+      env.DB.prepare("DELETE FROM form_stats WHERE form_id = ?").bind(row.id),
       env.DB.prepare("DELETE FROM forms WHERE id = ?").bind(row.id),
       audit(env.DB, data.email, "form.delete", row.id, row.slug),
     ]);

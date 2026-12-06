@@ -34,7 +34,7 @@ function Block({ block }: { block: ContentBlock }) {
   if (block.type === "html") {
     return <div className="rich-text mb-5 last:mb-0" dangerouslySetInnerHTML={{ __html: block.html }} />;
   }
-  return block.type === "heading" ? <h4>{block.text}</h4> : <p className="mb-5 last:mb-0">{block.text}</p>;
+  return block.type === "heading" ? <h3 className="mt-0 mb-2.5 text-[30px] leading-7 font-normal">{block.text}</h3> : <p className="mb-5 last:mb-0">{block.text}</p>;
 }
 
 const detailItem =
@@ -70,7 +70,7 @@ export default async function EventPage({ params }: Props) {
               <h1 className="mt-0 mb-10 text-[50px] leading-10 font-extralight text-black uppercase">{event.title}</h1>
               <div className="grid grid-cols-[1.2fr_0.5fr] gap-2.5 text-black max-sm:grid-cols-1 max-sm:gap-[35px]">
                 <div className={detailItem}>
-                  <h3 className={detailHeading}>About the event</h3>
+                  <h2 className={detailHeading}>About the event</h2>
                   <div className="text-lg">
                     {event.content.map((block, index) => (
                       <Block key={index} block={block} />
@@ -78,11 +78,11 @@ export default async function EventPage({ params }: Props) {
                   </div>
                 </div>
                 <div className={detailItem}>
-                  <h3 className={detailHeading}>date</h3>
+                  <h2 className={detailHeading}>date</h2>
                   <div className="text-lg">{event.dateLabel}</div>
                   {event.location && (
                     <>
-                      <h3 className={`${detailHeading} mt-10`}>location</h3>
+                      <h2 className={`${detailHeading} mt-10`}>location</h2>
                       <div className="text-lg">{event.location}</div>
                     </>
                   )}

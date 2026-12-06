@@ -125,10 +125,8 @@ export function Hero() {
       <div className="mx-auto grid w-full max-w-full grid-cols-[1.1fr_1fr] items-center gap-x-6 gap-y-14 px-5 xl:max-w-[1440px] 2xl:max-w-[1740px] max-md:grid-cols-1">
         <div className="relative z-10 max-md:order-2">
           <h1 className="sr-only">IEEE Computer Society Student Branch Chapter of IIT</h1>
-          <p
-            aria-label="Innovate. Automate. Dominate."
-            className="m-0 text-[clamp(3.4rem,9vw,8.75rem)] leading-[0.95] tracking-[-0.04em] text-ink"
-          >
+          <p className="m-0 text-[clamp(3.4rem,9vw,8.75rem)] leading-[0.95] tracking-[-0.04em] text-ink">
+            <span className="sr-only">Innovate. Automate. Dominate.</span>
             {motto.map(({ word, weight }) => (
               // The wrapper clips each word while it rises into place; the padding keeps descenders from being cut.
               <span key={word} aria-hidden className="block overflow-hidden pb-[0.08em]">

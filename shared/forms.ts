@@ -84,6 +84,8 @@ export type FormSettings = {
   intro: string;
   successMessage: string;
   closedMessage: string;
+  /** ISO date-time; an open form only starts taking responses at this time. */
+  opensAt: string | null;
   /** ISO date-time; the form stops taking responses after it. */
   closesAt: string | null;
   /** One response per value of this field (for example the IIT email). */
@@ -94,6 +96,8 @@ export type FormSettings = {
   listed: boolean;
   /** Applicants get a private link to change or withdraw their response while the form is open. */
   allowEdits: boolean;
+  /** Email applicants a copy of their answers (and their edit link) at the form's first email question. */
+  sendConfirmation: boolean;
   /** Committee addresses emailed about new responses (each must be verified in Cloudflare Email Routing). */
   notifyEmails: string[];
 };
@@ -105,11 +109,13 @@ export function withDefaults(settings: Partial<FormSettings>): FormSettings {
     intro: "",
     successMessage: "",
     closedMessage: "",
+    opensAt: null,
     closesAt: null,
     uniqueFieldId: null,
     privacyNotice: "",
     listed: true,
     allowEdits: false,
+    sendConfirmation: false,
     notifyEmails: [],
     ...settings,
   };
@@ -167,6 +173,7 @@ export function isVisible(field: FormField, fields: FormField[], answers: Answer
 
 export function isFormOpen(isOpen: boolean, settings: FormSettings, now = new Date()) {
   if (!isOpen) return false;
+  if (settings.opensAt && new Date(settings.opensAt).getTime() > now.getTime()) return false;
   if (settings.closesAt && new Date(settings.closesAt).getTime() <= now.getTime()) return false;
   return true;
 }
@@ -297,16 +304,19 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     intro: str(rs.intro, LIMITS.intro),
     successMessage: str(rs.successMessage, 2000),
     closedMessage: str(rs.closedMessage, 2000),
+    opensAt: typeof rs.opensAt === "string" && !Number.isNaN(Date.parse(rs.opensAt)) ? new Date(rs.opensAt).toISOString() : null,
     closesAt: typeof rs.closesAt === "string" && !Number.isNaN(Date.parse(rs.closesAt)) ? new Date(rs.closesAt).toISOString() : null,
     uniqueFieldId: typeof rs.uniqueFieldId === "string" && rs.uniqueFieldId ? rs.uniqueFieldId : null,
     privacyNotice: str(rs.privacyNotice, 5000).trim(),
     listed: rs.listed !== false,
     allowEdits: rs.allowEdits === true,
+    sendConfirmation: rs.sendConfirmation === true,
     notifyEmails: Array.isArray(rs.notifyEmails)
       ? [...new Set(rs.notifyEmails.map((e) => str(e, 254).trim().toLowerCase()).filter((e) => EMAIL.test(e)))].slice(0, 20)
       : [],
   };
   if (!settings.title) return { error: "The form needs a title." };
+  if (settings.opensAt && settings.closesAt && settings.opensAt >= settings.closesAt) return { error: "The deadline must be after the opening time." };
   if (rawSections.length === 0) return { error: "The form needs at least one section." };
   if (rawSections.length > LIMITS.sections) return { error: `A form can have at most ${LIMITS.sections} sections.` };
 
@@ -404,11 +414,13 @@ export function blankForm(): FormDefinition {
       intro: "",
       successMessage: "Thanks! We have received your response.",
       closedMessage: "This form is not taking responses right now.",
+      opensAt: null,
       closesAt: null,
       uniqueFieldId: null,
       privacyNotice: DEFAULT_PRIVACY_NOTICE,
       listed: true,
       allowEdits: true,
+      sendConfirmation: true,
       notifyEmails: [],
     },
     sections: [{ id: newId("s_"), title: "", fields: [{ id: newId("f_"), type: "short_text", label: "Full name", required: true }] }],
@@ -464,11 +476,13 @@ For further information, contact:
       successMessage:
         "Thank you for applying to volunteer with IEEE CS SBC of IIT! We'll reach out on WhatsApp or by email once we've reviewed the applications.",
       closedMessage: "Volunteer applications for this term are closed. Follow us on social media to hear when the next call opens.",
+      opensAt: null,
       closesAt: null,
       uniqueFieldId: "iit_email",
       privacyNotice: DEFAULT_PRIVACY_NOTICE,
       listed: true,
       allowEdits: true,
+      sendConfirmation: true,
       notifyEmails: ["ieeecs@iit.ac.lk"],
     },
     sections: [
@@ -544,11 +558,13 @@ export function contactTemplate(): FormDefinition {
       intro: "",
       successMessage: "Thanks for getting in touch! We'll reply by email soon.",
       closedMessage: "Our contact form is unavailable right now. Please email ieeecs@iit.ac.lk.",
+      opensAt: null,
       closesAt: null,
       uniqueFieldId: null,
       privacyNotice: "",
       listed: false,
       allowEdits: false,
+      sendConfirmation: false,
       notifyEmails: ["ieeecs@iit.ac.lk"],
     },
     sections: [

@@ -49,8 +49,8 @@ export default function ContactPage() {
               ))}
             </div>
             <div className="flex flex-col">
-              <h2 className="mt-0 mb-[30px] text-[30px] leading-[30px] font-normal text-brand capitalize">
-                drop us a line
+              <h2 className="mt-0 mb-[30px] text-[30px] leading-[30px] font-normal text-ink capitalize">
+                drop us a line<span className="font-semibold text-brand">.</span>
               </h2>
               <ContactForm />
             </div>

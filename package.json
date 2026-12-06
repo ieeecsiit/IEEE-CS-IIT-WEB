@@ -7,7 +7,7 @@
     "dev:api": "wrangler pages dev public --port 8788",
     "db:migrate:local": "wrangler d1 migrations apply ieee-cs-forms --local",
     "db:migrate:remote": "wrangler d1 migrations apply ieee-cs-forms --remote",
-    "build": "next build && node scripts/fix-export-prefetch.mjs",
+    "build": "node scripts/image-variants.mjs && next build && node scripts/fix-export-prefetch.mjs",
     "typecheck": "tsc --noEmit && tsc -p functions/tsconfig.json && tsc -p workers/forms-cron/tsconfig.json",
     "lint": "eslint",
     "images": "node scripts/optimize-images.mjs",

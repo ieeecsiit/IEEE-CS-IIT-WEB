@@ -60,7 +60,7 @@ export function Footer() {
                 <span className="logo-mark size-11 bg-brand" />
                 <span className="flex flex-col gap-1">
                   <span className="text-lg leading-none font-semibold tracking-tight">IEEE Computer Society</span>
-                  <span className="text-sm leading-none font-light text-white/55">Student Branch Chapter of IIT</span>
+                  <span className="text-sm leading-none font-light text-white/65">Student Branch Chapter of IIT</span>
                 </span>
               </Link>
               <p className="mt-6 mb-0 max-w-[32ch] text-base leading-relaxed font-light text-white/60">
@@ -77,7 +77,7 @@ export function Footer() {
             {columns.map(({ title, links }, index) => (
               // On phones the last column (socials) spans the row and wraps, so the footer stays short.
               <nav key={title} aria-label={title} className={index === columns.length - 1 ? "max-xs:col-span-2" : undefined}>
-                <h3 className="m-0 mb-4 text-sm leading-none font-medium tracking-[0.08em] text-white/40 uppercase">{title}</h3>
+                <h2 className="m-0 mb-4 text-sm leading-none font-medium tracking-[0.08em] text-white/65 uppercase">{title}</h2>
                 <ul
                   className={`m-0 flex list-none flex-col gap-3 p-0 ${index === columns.length - 1 ? "max-xs:flex-row max-xs:flex-wrap max-xs:gap-x-5" : ""}`}
                 >
@@ -91,7 +91,7 @@ export function Footer() {
             ))}
           </div>
 
-          <div className="mt-[clamp(2rem,5vw,3.5rem)] flex items-center justify-between gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-sm leading-snug font-light text-white/45 max-sm:flex-col max-sm:items-start">
+          <div className="mt-[clamp(2rem,5vw,3.5rem)] flex items-center justify-between gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-sm leading-snug font-light text-white/65 max-sm:flex-col max-sm:items-start">
             <p className="m-0 leading-snug">
               © {new Date().getFullYear()} IEEE CS SBC of IIT
               <span className="mx-2 text-white/20">·</span>

@@ -23,9 +23,9 @@ export function EventGrid({ events }: { events: Event[] }) {
                 className="object-cover transition-transform duration-[900ms] ease-out-quart group-hover:scale-[1.05]"
               />
             </div>
-            <h3 className="mt-6 mb-4 text-[clamp(1.9rem,3vw,2.6rem)] leading-[1.05] font-light tracking-[-0.02em] transition-colors duration-300 group-hover:text-ember">
+            <h2 className="mt-6 mb-4 text-[clamp(1.9rem,3vw,2.6rem)] leading-[1.05] font-light tracking-[-0.02em] transition-colors duration-300 group-hover:text-ember">
               {event.title}
-            </h3>
+            </h2>
             <div className="inline-block rounded-full bg-brand px-4 py-2 text-base leading-none font-medium text-ink">
               {event.monthLabel}
             </div>

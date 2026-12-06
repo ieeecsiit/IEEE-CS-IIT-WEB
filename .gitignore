@@ -2,6 +2,8 @@
 /node_modules
 
 # next.js
+# smaller image copies, made by scripts/image-variants.mjs on each build
+/public/_img/
 /.next/
 /out/
 next-env.d.ts

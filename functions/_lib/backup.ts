@@ -11,6 +11,7 @@ export const BACKUP_TABLES = [
   "form_access",
   "team_groups",
   "team_members",
+  "form_stats",
 ] as const;
 
 export async function dumpDatabase(db: D1Database) {
