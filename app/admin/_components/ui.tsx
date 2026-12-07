@@ -192,15 +192,15 @@ export function CloseButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="-mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink/60 transition-colors hover:bg-black/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+      className="-mr-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-black/[0.07] text-ink transition-colors hover:bg-ink hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
       <svg
-        width="18"
-        height="18"
+        width="20"
+        height="20"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2.2"
+        strokeWidth="2.6"
         strokeLinecap="round"
         aria-hidden
       >
