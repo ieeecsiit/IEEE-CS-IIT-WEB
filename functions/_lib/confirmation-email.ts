@@ -1,5 +1,6 @@
 import {
   allFields,
+  confirmationField,
   isVisible,
   stripFormatting,
   type Answers,
@@ -35,7 +36,7 @@ export function applicantEmail(
   definition: FormDefinition,
   answers: Answers,
 ): string | null {
-  const field = allFields(definition).find((f) => f.type === "email");
+  const field = confirmationField(definition);
   const value = field ? answers[field.id] : undefined;
   return typeof value === "string" && value.includes("@")
     ? value.trim().toLowerCase()

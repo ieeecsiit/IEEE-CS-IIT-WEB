@@ -559,10 +559,34 @@ export function FormEditor({
                 label="Email applicants a copy of their answers"
                 hint={
                   fields.some((f) => f.type === "email")
-                    ? `Sent from ieeecs@iit.ac.lk to the answer of "${fields.find((f) => f.type === "email")!.label}", with their private edit link if editing is on.`
-                    : "Add an Email question first: the copy goes to the first one."
+                    ? `Sent from ieeecs@iit.ac.lk with their answers${settings.allowEdits ? " and their private link to change or withdraw the response" : ""}.`
+                    : "Add an Email question first: the copy goes to the address given there."
                 }
               />
+              {settings.sendConfirmation && fields.some((f) => f.type === "email") && (
+                <div className="ml-7 grid gap-1">
+                  <Label htmlFor="confirm-to" hint="For a team form, pick the team leader's email.">
+                    Send the copy to
+                  </Label>
+                  <select
+                    id="confirm-to"
+                    className={`${adminInput} max-w-md`}
+                    value={settings.confirmationFieldId ?? ""}
+                    onChange={(e) => update((d) => void (d.settings.confirmationFieldId = e.target.value || null))}
+                  >
+                    <option value="">The first email question</option>
+                    {sections.flatMap((s) =>
+                      s.fields
+                        .filter((f) => f.type === "email")
+                        .map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {s.title ? `${s.title}: ${f.label}` : f.label}
+                          </option>
+                        )),
+                    )}
+                  </select>
+                </div>
+              )}
             </div>
 
             <div>
@@ -871,6 +895,8 @@ export function FormEditor({
                         }
                         if (d.settings.uniqueFieldId === field.id)
                           d.settings.uniqueFieldId = null;
+                        if (d.settings.confirmationFieldId === field.id)
+                          d.settings.confirmationFieldId = null;
                       });
                     }}
                   />

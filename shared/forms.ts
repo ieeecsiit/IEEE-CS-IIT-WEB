@@ -110,8 +110,10 @@ export type FormSettings = {
   listed: boolean;
   /** Applicants get a private link to change or withdraw their response while the form is open. */
   allowEdits: boolean;
-  /** Email applicants a copy of their answers (and their edit link) at the form's first email question. */
+  /** Email applicants a copy of their answers (and their edit link). */
   sendConfirmation: boolean;
+  /** The email question whose answer gets that copy (e.g. the team leader's). Null: the first email question. */
+  confirmationFieldId: string | null;
   /** Committee addresses emailed about new responses (each must be verified in Cloudflare Email Routing). */
   notifyEmails: string[];
   /** Wide image shown at the top of the form (uploaded in the admin panel). Empty: no banner. */
@@ -163,6 +165,7 @@ export function withDefaults(settings: Partial<FormSettings>): FormSettings {
     listed: true,
     allowEdits: false,
     sendConfirmation: false,
+    confirmationFieldId: null,
     notifyEmails: [],
     bannerUrl: "",
     accentColor: "",
@@ -373,6 +376,7 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     listed: rs.listed !== false,
     allowEdits: rs.allowEdits === true,
     sendConfirmation: rs.sendConfirmation === true,
+    confirmationFieldId: typeof rs.confirmationFieldId === "string" && rs.confirmationFieldId ? rs.confirmationFieldId : null,
     notifyEmails: Array.isArray(rs.notifyEmails)
       ? [...new Set(rs.notifyEmails.map((e) => str(e, 254).trim().toLowerCase()).filter((e) => EMAIL.test(e)))].slice(0, 20)
       : [],
@@ -473,6 +477,9 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     if (field.showIf.anyOf.length === 0) delete field.showIf;
   }
 
+  if (settings.confirmationFieldId && fields.find((f) => f.id === settings.confirmationFieldId)?.type !== "email") {
+    settings.confirmationFieldId = null;
+  }
   if (settings.uniqueFieldId) {
     const unique = fields.find((f) => f.id === settings.uniqueFieldId);
     if (!unique || unique.type === "file") settings.uniqueFieldId = null;
@@ -503,6 +510,7 @@ export function blankForm(): FormDefinition {
       listed: true,
       allowEdits: true,
       sendConfirmation: true,
+      confirmationFieldId: null,
       notifyEmails: [],
       bannerUrl: "",
       accentColor: "",
@@ -568,6 +576,7 @@ For further information, contact:
       listed: true,
       allowEdits: true,
       sendConfirmation: true,
+      confirmationFieldId: null,
       notifyEmails: ["ieeecs@iit.ac.lk"],
       bannerUrl: "",
       accentColor: "",
@@ -653,6 +662,7 @@ export function contactTemplate(): FormDefinition {
       listed: false,
       allowEdits: false,
       sendConfirmation: false,
+      confirmationFieldId: null,
       notifyEmails: ["ieeecs@iit.ac.lk"],
       bannerUrl: "",
       accentColor: "",
@@ -671,6 +681,14 @@ export function contactTemplate(): FormDefinition {
       },
     ],
   };
+}
+
+/** The email question that receives the applicant's copy: the chosen one, or the first email question. */
+export function confirmationField(form: FormDefinition): FormField | undefined {
+  const fields = allFields(form);
+  return (
+    fields.find((f) => f.id === form.settings.confirmationFieldId && f.type === "email") ?? fields.find((f) => f.type === "email")
+  );
 }
 
 /** Finds the answers that usually identify a person: name, email and phone. */

@@ -11,6 +11,7 @@
     "listed": true,
     "allowEdits": true,
     "sendConfirmation": true,
+    "confirmationFieldId": "leader_email",
     "notifyEmails": [],
     "bannerUrl": "",
     "accentColor": "#8d6522"

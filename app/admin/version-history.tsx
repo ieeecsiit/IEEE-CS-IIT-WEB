@@ -30,6 +30,7 @@ const SETTING_LABELS: Partial<Record<keyof FormSettings, string>> = {
   listed: "Listed on the volunteer page",
   allowEdits: "Applicants can edit",
   sendConfirmation: "Confirmation email",
+  confirmationFieldId: "Confirmation email recipient",
   notifyEmails: "Alert emails",
   bannerUrl: "Banner image",
   accentColor: "Accent colour",
