@@ -51,7 +51,8 @@ export function FormRenderer({ definition, answers, files, errors, onAnswer, onF
     <div className="flex flex-col gap-12">
       {definition.sections.map((section) => {
         const visible = section.fields.filter((field) => isVisible(field, fields, answers));
-        if (visible.length === 0) return null;
+        if (section.fields.length > 0 && visible.length === 0) return null;
+if (section.fields.length === 0 && !section.title && !section.description) return null;
         return (
           <fieldset key={section.id} className="m-0 flex min-w-0 flex-col gap-8 border-0 p-0">
             {(section.title || section.description) && (
