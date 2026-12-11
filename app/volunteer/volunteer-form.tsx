@@ -12,6 +12,7 @@ import {
   type FillResult,
   type LoadedForm,
 } from "@/app/_components/forms/form-filler";
+import { formTheme } from "@/app/_components/forms/form-renderer";
 import { RichText } from "@/app/_components/forms/rich-text";
 import type { FormDefinition } from "@/shared/forms";
 
@@ -262,6 +263,15 @@ export function VolunteerForm() {
       const { form, edit } = state;
       const { settings } = form.definition;
       return (
+        <div style={formTheme(settings)}>
+        {settings.bannerUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={settings.bannerUrl}
+            alt={settings.title}
+            className="mb-[clamp(2rem,5vw,3.5rem)] block aspect-[4/1] w-full rounded-[clamp(1rem,2vw,1.75rem)] object-cover shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.06] max-sm:aspect-[5/2]"
+          />
+        )}
         <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-x-[clamp(2rem,6vw,6rem)] gap-y-12 max-md:mx-auto max-md:max-w-[680px] max-md:grid-cols-1">
           <aside className="md:sticky md:top-28">
             <h2 className="m-0 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-ink">
@@ -304,6 +314,7 @@ export function VolunteerForm() {
             onReload={() => reload(form.slug)}
           />
         </div>
+        </div>
       );
     }
   }
@@ -336,9 +347,7 @@ function Notice({
       <h2 className="m-0 text-[clamp(1.8rem,3.5vw,2.6rem)] leading-tight font-medium tracking-tight text-ink">
         {title}
       </h2>
-      <p className="mt-4 mb-0 text-lg leading-relaxed font-light text-ink/75">
-        {message}
-      </p>
+      <RichText text={message} className="mt-4 text-lg leading-relaxed font-light text-ink/75" />
       {children && <div className="mt-8">{children}</div>}
     </div>
   );

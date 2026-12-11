@@ -1,0 +1,326 @@
+{
+  "settings": {
+    "title": "CyberQuest 2.0 | Registration Form",
+    "intro": "**The ultimate CTF showdown is here, bringing together the brightest cybersecurity minds!**\n\nGet ready for **CyberQuest 2.0**, the premier Capture The Flag (CTF) competition organized by the IEEE Computer Society Student Branch Chapter of IIT!\n\nWhether you're an experienced cybersecurity enthusiast or just beginning your journey, CyberQuest 2.0 is your opportunity to explore the world of cybersecurity through hands-on challenges, test your problem-solving skills, and put your knowledge to the test.\n\n**Think you've got what it takes? Don't miss your chance to be part of CyberQuest 2.0!**\n\n📘 **Delegate Guidelines Booklet:** [CyberQuest Delegate Booklet](https://drive.google.com/file/d/1T2LUZOTqm18YRPexhwwN7lMrpE5semwS/view?usp=sharing)\n\n## Contact for inquiries\n\n- **Manisha Fernando** (Project Chairperson): +94 77 422 7163\n- **Nethnu Bulathsinghala** (Project Vice-Chairperson): +94 78 117 7521\n- **Sanith Jayalath** (Delegate Handling Lead): +94 71 780 7474\n- **Rashmi Kalpage** (Delegate Handling Lead): +94 77 084 7678\n\n👉 **Secure your spot now and be part of the CyberQuest 2.0 legacy!**",
+    "successMessage": "Your team is registered for CyberQuest 2.0! We'll contact your team leader by email or WhatsApp with the next steps.",
+    "closedMessage": "Registrations for CyberQuest 2.0 are closed. Follow IEEE CS SBC of IIT on social media for updates.",
+    "opensAt": null,
+    "closesAt": null,
+    "uniqueFieldId": "leader_email",
+    "privacyNotice": "Your team's details are seen only by the CyberQuest 2.0 organizing committee of IEEE CS SBC of IIT. We use them to run the competition and contact your team, and delete them after the event. To change or withdraw your registration, use the link you get after submitting, or contact us.",
+    "listed": true,
+    "allowEdits": true,
+    "sendConfirmation": true,
+    "notifyEmails": [],
+    "bannerUrl": "",
+    "accentColor": "#8d6522"
+  },
+  "sections": [
+    {
+      "id": "s_rules",
+      "title": "Rules and Regulations",
+      "description": "Welcome to **CyberQuest 2.0**! An intense **6-hour Capture The Flag (CTF)** challenge that puts your cybersecurity skills to the test. To lock in your spot, fill out this form carefully and keep these rules in mind.\n\n## Team composition\n- Each team must have **2 to 4 members**.\n- All team members must be from the **same university**.\n\n## Contact information\n- We need the **email address and WhatsApp number of every team member** to keep in touch.\n\n## Team participation\n- Each participant can only be part of **one team**.\n- Sharing team members across multiple teams is **strictly prohibited**.\n\n## Team leader responsibility\n- **Only the team leader** fills out this form.\n- The team leader is responsible for accurate and valid details for all team members.\n\n## Agreement\n- By submitting this form, you agree to the competition regulations. Any violation of the rules may result in **disqualification**.\n\n*Please make sure all information is correct before submitting. If you have any questions, reach out to the organizing team. We look forward to seeing your team at CyberQuest 2.0!*",
+      "fields": [
+        {
+          "id": "agree_rules",
+          "type": "multi_choice",
+          "label": "Rules and regulations",
+          "required": true,
+          "options": [
+            "I acknowledge that I have read and agree to the rules and regulations."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s_leader",
+      "title": "Team Leader Information",
+      "description": "You'll be our main contact for the team.",
+      "fields": [
+        {
+          "id": "leader_name",
+          "type": "short_text",
+          "label": "Team Leader's Name",
+          "required": true,
+          "maxLength": 120
+        },
+        {
+          "id": "leader_email",
+          "type": "email",
+          "label": "Email Address",
+          "required": true,
+          "placeholder": "name@example.com"
+        },
+        {
+          "id": "leader_whatsapp",
+          "type": "phone",
+          "label": "WhatsApp Number",
+          "required": true,
+          "placeholder": "07XXXXXXXX"
+        },
+        {
+          "id": "leader_year",
+          "type": "single_choice",
+          "label": "Year of Study",
+          "required": true,
+          "options": [
+            "Foundation (Level 3)",
+            "Year 1 (Level 4)",
+            "Year 2 (Level 5)",
+            "Year 3 (Level IP)",
+            "Year 4 (Level 6)"
+          ],
+          "allowOther": true
+        },
+        {
+          "id": "leader_nic",
+          "type": "short_text",
+          "label": "NIC Number",
+          "required": true,
+          "maxLength": 12,
+          "placeholder": "200012345678 or 991234567V"
+        }
+      ]
+    },
+    {
+      "id": "s_team",
+      "title": "Team Information",
+      "fields": [
+        {
+          "id": "team_name",
+          "type": "short_text",
+          "label": "Team Name",
+          "required": true,
+          "maxLength": 60
+        },
+        {
+          "id": "university",
+          "type": "dropdown",
+          "label": "University Name",
+          "help": "All team members must be from this university.",
+          "required": true,
+          "options": [
+            "Informatics Institute of Technology (IIT)",
+            "University of Moratuwa (UOM)",
+            "Sri Lanka Institute of Information Technology (SLIIT)",
+            "University of Vocational Technology (UVT)",
+            "Rajarata University of Sri Lanka (RUSL)",
+            "University of Vavuniya (UOV)",
+            "University of Jaffna (UOJ)",
+            "University of Kelaniya (UOK)",
+            "National School of Business Management (NSBM)",
+            "Kothelawala Defence University (KDU)",
+            "Wayamba University of Sri Lanka (WUSL)",
+            "University of Peradeniya (UOP)",
+            "University of Sri Jayewardenepura (USJ)",
+            "Sri Lanka Technological Campus (SLTC)",
+            "CINEC Campus",
+            "Open University of Sri Lanka (OUSL)",
+            "Sabaragamuwa University of Sri Lanka (SUSL)",
+            "University of Ruhuna (UOR)",
+            "University of Colombo School of Computing (UCSC)"
+          ],
+          "allowOther": true
+        },
+        {
+          "id": "team_size",
+          "type": "single_choice",
+          "label": "Team Size",
+          "help": "Including the team leader. The member sections below appear for your team size.",
+          "required": true,
+          "options": [
+            "2 members",
+            "3 members",
+            "4 members"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s_member2",
+      "title": "Member 2",
+      "description": "Details of team member 2.",
+      "showIf": {
+        "fieldId": "team_size",
+        "anyOf": [
+          "2 members",
+          "3 members",
+          "4 members"
+        ]
+      },
+      "fields": [
+        {
+          "id": "m2_name",
+          "type": "short_text",
+          "label": "Full Name",
+          "required": true,
+          "maxLength": 120
+        },
+        {
+          "id": "m2_email",
+          "type": "email",
+          "label": "Email Address",
+          "required": true,
+          "placeholder": "name@example.com"
+        },
+        {
+          "id": "m2_whatsapp",
+          "type": "phone",
+          "label": "WhatsApp Number",
+          "required": true,
+          "placeholder": "07XXXXXXXX"
+        },
+        {
+          "id": "m2_year",
+          "type": "single_choice",
+          "label": "Year of Study",
+          "required": true,
+          "options": [
+            "Foundation (Level 3)",
+            "Year 1 (Level 4)",
+            "Year 2 (Level 5)",
+            "Year 3 (Level IP)",
+            "Year 4 (Level 6)"
+          ],
+          "allowOther": true
+        },
+        {
+          "id": "m2_nic",
+          "type": "short_text",
+          "label": "NIC Number",
+          "required": true,
+          "maxLength": 12,
+          "placeholder": "200012345678 or 991234567V"
+        }
+      ]
+    },
+    {
+      "id": "s_member3",
+      "title": "Member 3",
+      "description": "Details of team member 3.",
+      "showIf": {
+        "fieldId": "team_size",
+        "anyOf": [
+          "3 members",
+          "4 members"
+        ]
+      },
+      "fields": [
+        {
+          "id": "m3_name",
+          "type": "short_text",
+          "label": "Full Name",
+          "required": true,
+          "maxLength": 120
+        },
+        {
+          "id": "m3_email",
+          "type": "email",
+          "label": "Email Address",
+          "required": true,
+          "placeholder": "name@example.com"
+        },
+        {
+          "id": "m3_whatsapp",
+          "type": "phone",
+          "label": "WhatsApp Number",
+          "required": true,
+          "placeholder": "07XXXXXXXX"
+        },
+        {
+          "id": "m3_year",
+          "type": "single_choice",
+          "label": "Year of Study",
+          "required": true,
+          "options": [
+            "Foundation (Level 3)",
+            "Year 1 (Level 4)",
+            "Year 2 (Level 5)",
+            "Year 3 (Level IP)",
+            "Year 4 (Level 6)"
+          ],
+          "allowOther": true
+        },
+        {
+          "id": "m3_nic",
+          "type": "short_text",
+          "label": "NIC Number",
+          "required": true,
+          "maxLength": 12,
+          "placeholder": "200012345678 or 991234567V"
+        }
+      ]
+    },
+    {
+      "id": "s_member4",
+      "title": "Member 4",
+      "description": "Details of team member 4.",
+      "showIf": {
+        "fieldId": "team_size",
+        "anyOf": [
+          "4 members"
+        ]
+      },
+      "fields": [
+        {
+          "id": "m4_name",
+          "type": "short_text",
+          "label": "Full Name",
+          "required": true,
+          "maxLength": 120
+        },
+        {
+          "id": "m4_email",
+          "type": "email",
+          "label": "Email Address",
+          "required": true,
+          "placeholder": "name@example.com"
+        },
+        {
+          "id": "m4_whatsapp",
+          "type": "phone",
+          "label": "WhatsApp Number",
+          "required": true,
+          "placeholder": "07XXXXXXXX"
+        },
+        {
+          "id": "m4_year",
+          "type": "single_choice",
+          "label": "Year of Study",
+          "required": true,
+          "options": [
+            "Foundation (Level 3)",
+            "Year 1 (Level 4)",
+            "Year 2 (Level 5)",
+            "Year 3 (Level IP)",
+            "Year 4 (Level 6)"
+          ],
+          "allowOther": true
+        },
+        {
+          "id": "m4_nic",
+          "type": "short_text",
+          "label": "NIC Number",
+          "required": true,
+          "maxLength": 12,
+          "placeholder": "200012345678 or 991234567V"
+        }
+      ]
+    },
+    {
+      "id": "s_confirm",
+      "title": "Confirmation",
+      "fields": [
+        {
+          "id": "confirm_accurate",
+          "type": "multi_choice",
+          "label": "Please confirm the following before submitting",
+          "required": true,
+          "options": [
+            "I confirm that all the information provided is true and accurate to the best of my knowledge, and this submission is made on behalf of my team."
+          ]
+        }
+      ]
+    }
+  ]
+}

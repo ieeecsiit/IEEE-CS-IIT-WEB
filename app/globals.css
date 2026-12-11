@@ -241,3 +241,11 @@ html.intro-active:not(.intro-fly) .site-nav {
     animation: none;
   }
 }
+
+/* Form sections fade in when a condition reveals them (e.g. picking a team of 3 shows Member 3). */
+@keyframes form-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

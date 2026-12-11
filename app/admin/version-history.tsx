@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { FormRenderer } from "@/app/_components/forms/form-renderer";
 import {
-  allFields,
   FIELD_TYPE_LABELS,
   type FormDefinition,
   type FormField,
@@ -32,6 +31,9 @@ const SETTING_LABELS: Partial<Record<keyof FormSettings, string>> = {
   allowEdits: "Applicants can edit",
   sendConfirmation: "Confirmation email",
   notifyEmails: "Alert emails",
+  bannerUrl: "Banner image",
+  accentColor: "Accent colour",
+  fontStyle: "Font",
 };
 
 const short = (text: string) =>
@@ -61,7 +63,8 @@ export function describeChanges(
     if (!old) changes.push(`Section added: ${short(s.title)}`);
     else if (
       old.title !== s.title ||
-      (old.description ?? "") !== (s.description ?? "")
+      (old.description ?? "") !== (s.description ?? "") ||
+      JSON.stringify(old.showIf ?? null) !== JSON.stringify(s.showIf ?? null)
     )
       changes.push(`Section edited: ${short(s.title)}`);
   }
@@ -69,8 +72,8 @@ export function describeChanges(
     if (!newSections.has(s.id))
       changes.push(`Section removed: ${short(s.title)}`);
 
-  const oldFields = new Map(allFields(before).map((f) => [f.id, f]));
-  const newFields = allFields(after);
+  const oldFields = new Map(storedFields(before).map((f) => [f.id, f]));
+  const newFields = storedFields(after);
   const newIds = new Set(newFields.map((f) => f.id));
   for (const f of newFields) {
     const old = oldFields.get(f.id);
@@ -82,13 +85,16 @@ export function describeChanges(
     if (!newIds.has(f.id)) changes.push(`Question removed: ${short(f.label)}`);
 
   const order = (d: FormDefinition) =>
-    allFields(d)
+    storedFields(d)
       .map((f) => f.id)
       .filter((id) => oldFields.has(id) && newIds.has(id))
       .join();
   if (order(before) !== order(after)) changes.push("Questions reordered");
   return changes.length ? changes : ["No visible changes"];
 }
+
+/** The questions as saved (without the section conditions allFields() adds). */
+const storedFields = (d: FormDefinition) => d.sections.flatMap((s) => s.fields);
 
 function fieldDetail(a: FormField, b: FormField) {
   const parts: string[] = [];

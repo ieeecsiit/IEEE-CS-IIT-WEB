@@ -1,6 +1,7 @@
 import {
   allFields,
   isVisible,
+  stripFormatting,
   type Answers,
   type FormDefinition,
 } from "../../shared/forms";
@@ -61,7 +62,7 @@ export function composeConfirmation(
 
   const text = [
     `Thanks! We received your response to "${settings.title}".`,
-    settings.successMessage ? `\n${settings.successMessage}` : "",
+    settings.successMessage ? `\n${stripFormatting(settings.successMessage)}` : "",
     editLink
       ? `\nTo change or withdraw it while the form is open, use your private link (keep it to yourself):\n${editLink}`
       : "",
@@ -103,7 +104,7 @@ export function composeConfirmation(
           <tr><td style="padding:26px 24px 4px 24px;">
             <div style="font-size:14px;line-height:20px;color:${MUTED};">Response received ✓</div>
             <div style="padding-top:6px;font-size:24px;line-height:30px;font-weight:700;color:${INK};">${escape(settings.title)}</div>
-            ${settings.successMessage ? `<div style="padding-top:10px;font-size:15px;line-height:22px;color:${INK};white-space:pre-wrap;">${escape(settings.successMessage)}</div>` : ""}
+            ${settings.successMessage ? `<div style="padding-top:10px;font-size:15px;line-height:22px;color:${INK};white-space:pre-wrap;">${escape(stripFormatting(settings.successMessage))}</div>` : ""}
           </td></tr>
           ${
             editLink

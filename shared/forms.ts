@@ -74,9 +74,23 @@ export type FormField = {
   maxSizeMB?: number;
   /** Only show (and only require) this field when another choice field has one of these answers. */
   showIf?: ShowIf | null;
+  /** Not stored: the condition of the field's section, filled in by allFields(). */
+  sectionShowIf?: ShowIf;
 };
 
-export type FormSection = { id: string; title: string; description?: string; fields: FormField[] };
+export type FormSection = {
+  id: string;
+  title: string;
+  description?: string;
+  fields: FormField[];
+  /** Only show this whole section (and only require its questions) for certain answers to an earlier choice question. */
+  showIf?: ShowIf | null;
+};
+
+/** Where banner images uploaded in the admin panel are served from. */
+export const BANNER_PREFIX = "/api/site/banners/";
+const BANNER_URL = /^\/api\/site\/banners\/[\w-]+\.(jpg|png|webp)$/;
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 export type FormSettings = {
   title: string;
@@ -100,7 +114,40 @@ export type FormSettings = {
   sendConfirmation: boolean;
   /** Committee addresses emailed about new responses (each must be verified in Cloudflare Email Routing). */
   notifyEmails: string[];
+  /** Wide image shown at the top of the form (uploaded in the admin panel). Empty: no banner. */
+  bannerUrl: string;
+  /** Accent colour for the form's section headers, buttons and highlights, e.g. "#8a6d1f". Empty: site colours. */
+  accentColor: string;
+  /** Typeface for the form's text. */
+  fontStyle: FontStyle;
 };
+
+export const FONT_STYLES = ["site", "sans", "serif", "mono"] as const;
+export type FontStyle = (typeof FONT_STYLES)[number];
+export const FONT_STYLE_LABELS: Record<FontStyle, string> = {
+  site: "Clash Display (the site's font)",
+  sans: "Clean sans-serif",
+  serif: "Serif (classic)",
+  mono: "Monospace (techy, good for CTFs)",
+};
+/** CSS font stacks. Only the site's own font is downloaded; the others are fonts every device already has. */
+export const FONT_STYLE_STACKS: Record<FontStyle, string | undefined> = {
+  site: undefined,
+  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  serif: 'Georgia, "Iowan Old Style", "Times New Roman", ui-serif, serif',
+  mono: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+};
+
+/** Text without the formatting marks the editor's toolbar adds, for emails and other plain-text places. */
+export function stripFormatting(text: string) {
+  return text
+    .replace(/\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, "$1 ($2)")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/~~(.+?)~~/g, "$1")
+    .replace(/(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])/g, "$1")
+    .replace(/^#{1,2}\s+/gm, "");
+}
 
 /** Defaults for settings added after a form was first saved. */
 export function withDefaults(settings: Partial<FormSettings>): FormSettings {
@@ -117,6 +164,9 @@ export function withDefaults(settings: Partial<FormSettings>): FormSettings {
     allowEdits: false,
     sendConfirmation: false,
     notifyEmails: [],
+    bannerUrl: "",
+    accentColor: "",
+    fontStyle: "site",
     ...settings,
   };
 }
@@ -147,8 +197,11 @@ export const LIMITS = {
 // ---------------------------------------------------------------------------------------------
 // Helpers
 
+/** Every question in order. Questions in a conditional section carry that condition as `sectionShowIf`. */
 export function allFields(form: Pick<FormDefinition, "sections">): FormField[] {
-  return form.sections.flatMap((section) => section.fields);
+  return form.sections.flatMap((section) =>
+    section.showIf?.fieldId ? section.fields.map((field) => ({ ...field, sectionShowIf: section.showIf! })) : section.fields,
+  );
 }
 
 export function newId(prefix: string) {
@@ -162,13 +215,22 @@ const asArray = (value: AnswerValue | undefined): string[] =>
 
 /** Whether a field is shown, given the answers so far. A field whose controlling field is hidden is hidden too. */
 export function isVisible(field: FormField, fields: FormField[], answers: Answers, depth = 0): boolean {
-  if (!field.showIf || !field.showIf.fieldId) return true;
+  return conditionMet(field.sectionShowIf, fields, answers, depth) && conditionMet(field.showIf, fields, answers, depth);
+}
+
+function conditionMet(condition: ShowIf | null | undefined, fields: FormField[], answers: Answers, depth: number): boolean {
+  if (!condition || !condition.fieldId) return true;
   if (depth > 10) return false;
-  const parent = fields.find((f) => f.id === field.showIf!.fieldId);
+  const parent = fields.find((f) => f.id === condition.fieldId);
   if (!parent) return true; // the controlling field was deleted: show rather than hide forever
   if (!isVisible(parent, fields, answers, depth + 1)) return false;
   const picked = asArray(answers[parent.id]);
-  return field.showIf.anyOf.some((option) => picked.includes(option));
+  return condition.anyOf.length === 0 || condition.anyOf.some((option) => picked.includes(option));
+}
+
+/** Whether a section is shown at all, given the answers so far. `fields` comes from allFields(). */
+export function isSectionVisible(section: FormSection, fields: FormField[], answers: Answers) {
+  return conditionMet(section.showIf, fields, answers, 0);
 }
 
 export function isFormOpen(isOpen: boolean, settings: FormSettings, now = new Date()) {
@@ -314,6 +376,9 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     notifyEmails: Array.isArray(rs.notifyEmails)
       ? [...new Set(rs.notifyEmails.map((e) => str(e, 254).trim().toLowerCase()).filter((e) => EMAIL.test(e)))].slice(0, 20)
       : [],
+    bannerUrl: typeof rs.bannerUrl === "string" && BANNER_URL.test(rs.bannerUrl) ? rs.bannerUrl : "",
+    accentColor: typeof rs.accentColor === "string" && HEX_COLOR.test(rs.accentColor) ? rs.accentColor.toLowerCase() : "",
+    fontStyle: FONT_STYLES.includes(rs.fontStyle as FontStyle) ? (rs.fontStyle as FontStyle) : "site",
   };
   if (!settings.title) return { error: "The form needs a title." };
   if (settings.opensAt && settings.closesAt && settings.opensAt >= settings.closesAt) return { error: "The deadline must be after the opening time." };
@@ -370,12 +435,29 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
       }
       fields.push(field);
     }
-    sections.push({
+    const cleaned: FormSection = {
       id: /^[a-z0-9_]{2,40}$/i.test(str(section.id, 40)) ? str(section.id, 40) : newId("s_"),
       title: str(section.title, LIMITS.title).trim(),
       description: str(section.description, 5000).trim() || undefined,
       fields,
-    });
+    };
+    const sectionShowIf = section.showIf as Record<string, unknown> | null | undefined;
+    if (sectionShowIf && typeof sectionShowIf.fieldId === "string" && sectionShowIf.fieldId && Array.isArray(sectionShowIf.anyOf) && sectionShowIf.anyOf.length) {
+      cleaned.showIf = { fieldId: sectionShowIf.fieldId, anyOf: sectionShowIf.anyOf.map((o) => str(o, LIMITS.optionLength)).filter(Boolean) };
+    }
+    sections.push(cleaned);
+  }
+
+  // A section's condition must point at a choice question in an earlier section.
+  for (const [index, section] of sections.entries()) {
+    if (!section.showIf) continue;
+    const earlier = sections.slice(0, index).flatMap((s) => s.fields);
+    const parent = earlier.find((f) => f.id === section.showIf!.fieldId);
+    if (!parent || !isChoice(parent.type)) {
+      return { error: `Section "${section.title || index + 1}" has a condition on a question that is not a choice question in an earlier section.` };
+    }
+    section.showIf.anyOf = section.showIf.anyOf.filter((option) => parent.options?.includes(option));
+    if (section.showIf.anyOf.length === 0) delete section.showIf;
   }
 
   // Conditions must point at an earlier choice field that still exists, using its options.
@@ -422,6 +504,9 @@ export function blankForm(): FormDefinition {
       allowEdits: true,
       sendConfirmation: true,
       notifyEmails: [],
+      bannerUrl: "",
+      accentColor: "",
+      fontStyle: "site",
     },
     sections: [{ id: newId("s_"), title: "", fields: [{ id: newId("f_"), type: "short_text", label: "Full name", required: true }] }],
   };
@@ -484,6 +569,9 @@ For further information, contact:
       allowEdits: true,
       sendConfirmation: true,
       notifyEmails: ["ieeecs@iit.ac.lk"],
+      bannerUrl: "",
+      accentColor: "",
+      fontStyle: "site",
     },
     sections: [
       {
@@ -566,6 +654,9 @@ export function contactTemplate(): FormDefinition {
       allowEdits: false,
       sendConfirmation: false,
       notifyEmails: ["ieeecs@iit.ac.lk"],
+      bannerUrl: "",
+      accentColor: "",
+      fontStyle: "site",
     },
     sections: [
       {

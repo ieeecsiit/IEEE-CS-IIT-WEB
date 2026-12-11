@@ -1,9 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, type CSSProperties } from "react";
 import {
   allFields,
   FILE_KIND_ACCEPT,
+  FONT_STYLE_STACKS,
+  isSectionVisible,
   isVisible,
   MAX_FILE_MB,
   OTHER_PREFIX,
@@ -12,7 +14,9 @@ import {
   type FieldErrors,
   type FormDefinition,
   type FormField,
+  type FormSettings,
 } from "@/shared/forms";
+import { RichText } from "./rich-text";
 
 export type FormRendererProps = {
   definition: Pick<FormDefinition, "sections">;
@@ -38,6 +42,24 @@ export const inputClass =
 
 const OTHER = OTHER_PREFIX.trim();
 
+/**
+ * Re-themes everything inside a form: its accent colour overrides the site's colour variables
+ * (Tailwind's brand, ember and glow utilities read them), and its font replaces the site's.
+ */
+export function formTheme(settings: Partial<Pick<FormSettings, "accentColor" | "fontStyle">>): CSSProperties | undefined {
+  const style: Record<string, string> = {};
+  const accent = settings.accentColor;
+  if (accent && /^#[0-9a-f]{6}$/i.test(accent)) {
+    style["--color-ember"] = accent;
+    // Light enough for dark text on hover states and progress bars.
+    style["--color-brand"] = `color-mix(in srgb, ${accent} 62%, white)`;
+    style["--color-glow"] = `color-mix(in srgb, ${accent} 22%, white)`;
+  }
+  const font = settings.fontStyle ? FONT_STYLE_STACKS[settings.fontStyle] : undefined;
+  if (font) style.fontFamily = font;
+  return Object.keys(style).length ? (style as CSSProperties) : undefined;
+}
+
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -48,34 +70,66 @@ export function FormRenderer({ definition, answers, files, errors, onAnswer, onF
   const fields = allFields(definition);
   return (
     <FileExtras.Provider value={{ existing: existingFiles ?? {}, pending: pendingFiles ?? {} }}>
-    <div className="flex flex-col gap-12">
-      {definition.sections.map((section) => {
-        const visible = section.fields.filter((field) => isVisible(field, fields, answers));
-        if (section.fields.length > 0 && visible.length === 0) return null;
-if (section.fields.length === 0 && !section.title && !section.description) return null;
-        return (
-          <fieldset key={section.id} className="m-0 flex min-w-0 flex-col gap-8 border-0 p-0">
-            {(section.title || section.description) && (
-              <legend className="mb-8 w-full border-b border-line pb-4">
-                {section.title && <span className="block text-[1.75rem] leading-tight font-medium tracking-tight text-ink">{section.title}</span>}
-                {section.description && <span className="mt-2 block text-base leading-relaxed font-light text-ink/65">{section.description}</span>}
-              </legend>
+    <div className="flex flex-col gap-10">
+      {(() => {
+        // Work out which sections show, so "Section 2 of 4" counts only those.
+        const shown = definition.sections
+          .map((section) => ({ section, visible: section.fields.filter((field) => isVisible(field, fields, answers)) }))
+          .filter(({ section, visible }) => {
+            if (!isSectionVisible(section, fields, answers)) return false;
+            if (section.fields.length > 0) return visible.length > 0;
+            return !!(section.title || section.description);
+          });
+        const numbered = shown.length > 1;
+        return shown.map(({ section, visible }, index) => (
+          <div key={section.id} className="flex min-w-0 flex-col motion-safe:animate-[form-section-in_.35s_ease-out]">
+            {numbered && (
+              <span
+                aria-hidden
+                className="relative z-[1] self-start rounded-t-xl bg-ember px-4 pt-2 pb-2.5 text-[13px] leading-none font-medium tracking-wide text-white"
+              >
+                Section {index + 1} of {shown.length}
+              </span>
             )}
-            {visible.map((field) => (
-              <Field
-                key={field.id}
-                field={field}
-                value={answers[field.id]}
-                file={files[field.id] ?? null}
-                error={errors[field.id]}
-                onAnswer={(value) => onAnswer(field.id, value)}
-                onFile={(file) => onFile(field.id, file)}
-                disabled={disabled}
-              />
-            ))}
-          </fieldset>
-        );
-      })}
+            <fieldset
+              className={`m-0 block min-w-0 overflow-hidden rounded-2xl border-0 border-t-[6px] border-solid border-ember bg-white p-0 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_28px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.06] ${
+                numbered ? "rounded-tl-none" : ""
+              }`}
+            >
+              {(section.title || section.description) && (
+                // Floated so the legend sits inside the card's padding instead of on its border.
+                <legend className="float-left w-full px-[clamp(1.25rem,3.5vw,2.25rem)] pt-[clamp(1.5rem,3.5vw,2.25rem)]">
+                  <span className="block border-b border-line pb-5">
+                    {section.title && (
+                      <span className="block text-[clamp(1.4rem,2.6vw,1.75rem)] leading-tight font-semibold tracking-tight text-ink">
+                        {section.title}
+                      </span>
+                    )}
+                    {numbered && <span className="sr-only">, section {index + 1} of {shown.length}</span>}
+                  </span>
+                </legend>
+              )}
+              <div className="clear-both flex flex-col gap-8 px-[clamp(1.25rem,3.5vw,2.25rem)] pt-6 pb-[clamp(1.5rem,3.5vw,2.25rem)]">
+                {section.description && (
+                  <RichText text={section.description} className="-mt-2 text-base leading-relaxed font-light text-ink/70" />
+                )}
+                {visible.map((field) => (
+                  <Field
+                    key={field.id}
+                    field={field}
+                    value={answers[field.id]}
+                    file={files[field.id] ?? null}
+                    error={errors[field.id]}
+                    onAnswer={(value) => onAnswer(field.id, value)}
+                    onFile={(file) => onFile(field.id, file)}
+                    disabled={disabled}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        ));
+      })()}
     </div>
     </FileExtras.Provider>
   );
@@ -117,9 +171,7 @@ function Field({ field, value, file, error, onAnswer, onFile, disabled }: FieldP
         {field.required && <span className="sr-only"> (required)</span>}
       </Label>
       {field.help && (
-        <p id={helpId} className="-mt-1 m-0 text-[15px] leading-snug font-light text-ink/70">
-          {field.help}
-        </p>
+        <RichText id={helpId} text={field.help} className="-mt-1 gap-2 text-[15px] leading-snug font-light text-ink/70" />
       )}
       <FieldInput
         field={field}

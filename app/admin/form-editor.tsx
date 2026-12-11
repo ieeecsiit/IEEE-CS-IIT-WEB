@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FormRenderer } from "@/app/_components/forms/form-renderer";
+import { FormRenderer, formTheme } from "@/app/_components/forms/form-renderer";
+import { prepareImage } from "@/app/_components/forms/image-prep";
 import { RichText } from "@/app/_components/forms/rich-text";
 import {
   allFields,
@@ -10,18 +11,23 @@ import {
   FIELD_TYPES,
   FILE_KIND_LABELS,
   FILE_KINDS,
+  FONT_STYLE_LABELS,
+  FONT_STYLE_STACKS,
+  FONT_STYLES,
   isChoice,
   MAX_FILE_MB,
   newId,
   sanitizeDefinition,
   type Answers,
   type FieldType,
+  type FontStyle,
   type FormDefinition,
   type FormField,
+  type FormSection,
 } from "@/shared/forms";
 import { useMe, type Navigate } from "./admin-app";
 import { FormStatusBadge, publicFormUrl } from "./forms-list";
-import { api, ApiError, timeAgo, type AdminForm } from "./_lib/api";
+import { api, ApiError, apiUpload, timeAgo, type AdminForm } from "./_lib/api";
 import {
   adminInput,
   Button,
@@ -31,6 +37,7 @@ import {
   useUi,
 } from "./_components/ui";
 import { VersionHistory } from "./version-history";
+import { RichTextInput } from "./rich-text-input";
 
 type Draft = { slug: string; definition: FormDefinition };
 
@@ -428,48 +435,20 @@ export function FormEditor({
             <div>
               <Label
                 htmlFor="intro"
-                hint='Shown beside the form. Leave a blank line between paragraphs; start a line with "- " for a bullet. Links work.'
+                hint='Shown beside the form. Select text to make it bold, italic, underlined, a link, a heading or a list. Leave a blank line between paragraphs.'
               >
                 Introduction
               </Label>
-              <textarea
-                id="intro"
-                rows={8}
-                className={`${adminInput} resize-y`}
-                value={settings.intro}
-                onChange={(e) =>
-                  update((d) => void (d.settings.intro = e.target.value))
-                }
-              />
+              <RichTextInput id="intro" rows={8} value={settings.intro} onChange={(value) => update((d) => void (d.settings.intro = value))} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="success">Message after submitting</Label>
-                <textarea
-                  id="success"
-                  rows={3}
-                  className={`${adminInput} resize-y`}
-                  value={settings.successMessage}
-                  onChange={(e) =>
-                    update(
-                      (d) => void (d.settings.successMessage = e.target.value),
-                    )
-                  }
-                />
+                <RichTextInput id="success" rows={3} value={settings.successMessage} onChange={(value) => update((d) => void (d.settings.successMessage = value))} />
               </div>
               <div>
                 <Label htmlFor="closed">Message when closed</Label>
-                <textarea
-                  id="closed"
-                  rows={3}
-                  className={`${adminInput} resize-y`}
-                  value={settings.closedMessage}
-                  onChange={(e) =>
-                    update(
-                      (d) => void (d.settings.closedMessage = e.target.value),
-                    )
-                  }
-                />
+                <RichTextInput id="closed" rows={3} value={settings.closedMessage} onChange={(value) => update((d) => void (d.settings.closedMessage = value))} />
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -542,15 +521,17 @@ export function FormEditor({
                   }
                 >
                   <option value="">Allow any number of responses</option>
-                  {fields
-                    .filter((f) =>
-                      ["short_text", "email", "phone"].includes(f.type),
-                    )
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
+                  {sections.flatMap((s) =>
+                    s.fields
+                      .filter((f) =>
+                        ["short_text", "email", "phone"].includes(f.type),
+                      )
+                      .map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {s.title ? `${s.title}: ${f.label}` : f.label}
+                        </option>
+                      )),
+                  )}
                 </select>
               </div>
             </div>
@@ -608,17 +589,7 @@ export function FormEditor({
                   </Button>
                 )}
               </div>
-              <textarea
-                id="privacy"
-                rows={4}
-                className={`${adminInput} resize-y`}
-                value={settings.privacyNotice}
-                onChange={(e) =>
-                  update(
-                    (d) => void (d.settings.privacyNotice = e.target.value),
-                  )
-                }
-              />
+              <RichTextInput id="privacy" rows={4} value={settings.privacyNotice} onChange={(value) => update((d) => void (d.settings.privacyNotice = value))} />
             </div>
 
             <div>
@@ -648,6 +619,78 @@ export function FormEditor({
             </div>
           </Card>
 
+          {/* Appearance */}
+          <Card className="grid gap-4 p-5">
+            <h2 className="m-0 text-base font-semibold">Appearance</h2>
+            <BannerControl
+              formId={form.id}
+              url={settings.bannerUrl}
+              onChange={(url) => update((d) => void (d.settings.bannerUrl = url))}
+            />
+            <div>
+              <Label htmlFor="accent" hint="Colours the section tabs, buttons and highlights. Pick one that matches your banner.">
+                Accent colour
+              </Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id="accent"
+                  type="color"
+                  className="h-9 w-14 cursor-pointer rounded-lg border border-black/15 bg-white p-1"
+                  value={settings.accentColor || "#e08a00"}
+                  onChange={(e) => update((d) => void (d.settings.accentColor = e.target.value))}
+                />
+                <input
+                  aria-label="Accent colour code"
+                  className={`${adminInput} w-28 font-mono`}
+                  placeholder="#e08a00"
+                  maxLength={7}
+                  value={settings.accentColor}
+                  onChange={(e) => update((d) => void (d.settings.accentColor = e.target.value.trim()))}
+                />
+                {["#8d6522", "#1f6feb", "#7c3aed", "#0f766e", "#be123c"].map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={`Use ${color}`}
+                    onClick={() => update((d) => void (d.settings.accentColor = color))}
+                    className={`size-7 cursor-pointer rounded-full ring-offset-2 ${settings.accentColor === color ? "ring-2 ring-ink" : ""}`}
+                    style={{ background: color }}
+                  />
+                ))}
+                {settings.accentColor && (
+                  <Button size="sm" variant="ghost" onClick={() => update((d) => void (d.settings.accentColor = ""))}>
+                    Use site colours
+                  </Button>
+                )}
+              </div>
+              {settings.accentColor && !/^#[0-9a-f]{6}$/i.test(settings.accentColor) && (
+                <p className="m-0 mt-1 text-[12px] text-amber-700">Use a 6-digit colour code like #8d6522, or it&apos;s ignored.</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="font" hint="The typeface for the whole form: titles, questions and answers.">
+                Font
+              </Label>
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  id="font"
+                  className={`${adminInput} max-w-xs`}
+                  value={settings.fontStyle}
+                  onChange={(e) => update((d) => void (d.settings.fontStyle = e.target.value as FontStyle))}
+                >
+                  {FONT_STYLES.map((font) => (
+                    <option key={font} value={font}>
+                      {FONT_STYLE_LABELS[font]}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[15px] text-ink/70" style={{ fontFamily: FONT_STYLE_STACKS[settings.fontStyle] }}>
+                  The quick brown fox, 0123456789
+                </span>
+              </div>
+            </div>
+          </Card>
+
           {/* Sections and questions */}
           {sections.map((section, sectionIndex) => (
             <Card key={section.id} className="p-5">
@@ -666,21 +709,27 @@ export function FormEditor({
                       )
                     }
                   />
-                  <input
-                    aria-label="Section description"
+                  <RichTextInput
+                    ariaLabel="Section description"
                     placeholder="Description (optional)"
-                    className={adminInput}
+                    rows={2}
                     value={section.description ?? ""}
-                    onChange={(e) =>
-                      update(
-                        (d) =>
-                          void (d.sections[sectionIndex].description =
-                            e.target.value),
-                      )
-                    }
+                    onChange={(value) => update((d) => void (d.sections[sectionIndex].description = value))}
                   />
                 </div>
                 <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Duplicate section"
+                    title="Duplicate section (handy for Member 2, Member 3…)"
+                    onClick={() => {
+                      update((d) => void d.sections.splice(sectionIndex + 1, 0, duplicateSection(section)));
+                      toast("Section duplicated. Rename it, and set when it shows.");
+                    }}
+                  >
+                    ⧉
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -725,6 +774,20 @@ export function FormEditor({
                   </Button>
                 </div>
               </div>
+
+              <SectionCondition
+                section={section}
+                choiceFields={sections
+                  .slice(0, sectionIndex)
+                  .flatMap((s) => s.fields)
+                  .filter((f) => isChoice(f.type))}
+                onChange={(showIf) =>
+                  update((d) => {
+                    if (showIf) d.sections[sectionIndex].showIf = showIf;
+                    else delete d.sections[sectionIndex].showIf;
+                  })
+                }
+              />
 
               <div className="grid gap-2">
                 {section.fields.map((field, fieldIndex) => (
@@ -775,9 +838,10 @@ export function FormEditor({
                       setExpanded(copy.id);
                     }}
                     onDelete={async () => {
-                      const dependants = fields.filter(
-                        (f) => f.showIf?.fieldId === field.id,
-                      );
+                      const dependants = [
+                        ...fields.filter((f) => f.showIf?.fieldId === field.id),
+                        ...sections.filter((s) => s.showIf?.fieldId === field.id),
+                      ];
                       const ok = await confirm({
                         title: "Delete this question?",
                         message: (
@@ -788,8 +852,8 @@ export function FormEditor({
                             {dependants.length > 0 && (
                               <>
                                 {" "}
-                                {dependants.length} question(s) that depend on
-                                it will always be shown instead.
+                                {dependants.length} question(s) or section(s)
+                                that depend on it will always be shown instead.
                               </>
                             )}
                           </>
@@ -800,8 +864,11 @@ export function FormEditor({
                       if (!ok) return;
                       update((d) => {
                         d.sections[sectionIndex].fields.splice(fieldIndex, 1);
-                        for (const f of allFields(d))
-                          if (f.showIf?.fieldId === field.id) delete f.showIf;
+                        for (const s of d.sections) {
+                          if (s.showIf?.fieldId === field.id) delete s.showIf;
+                          for (const f of s.fields)
+                            if (f.showIf?.fieldId === field.id) delete f.showIf;
+                        }
                         if (d.settings.uniqueFieldId === field.id)
                           d.settings.uniqueFieldId = null;
                       });
@@ -845,6 +912,23 @@ export function FormEditor({
           >
             + Add section
           </Button>
+
+          <JsonTools
+            definition={draft.definition}
+            onImport={async (definition) => {
+              const ok = await confirm({
+                title: "Replace this form's questions and settings?",
+                message: "Everything in the editor is replaced by the imported form. Nothing is published until you click Save, and answers already collected stay in Responses.",
+                confirmLabel: "Replace",
+                danger: true,
+              });
+              if (!ok) return false;
+              setDraft({ ...draft, definition });
+              setNotifyText(definition.settings.notifyEmails.join("\n"));
+              toast("Imported. Check the preview, then click Save.");
+              return true;
+            }}
+          />
 
           {me.isSuper && (
             <Card className="mt-6 flex flex-wrap items-center justify-between gap-4 p-5 ring-red-200">
@@ -894,7 +978,11 @@ function Preview({ definition }: { definition: FormDefinition }) {
           Reset
         </Button>
       </div>
-      <div className="p-6">
+      <div className="bg-[#faf9f7] p-6" style={formTheme(definition.settings)}>
+        {definition.settings.bannerUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={definition.settings.bannerUrl} alt="" className="mb-6 block aspect-[4/1] w-full rounded-xl object-cover" />
+        )}
         <h2 className="m-0 text-2xl leading-tight font-medium tracking-tight">
           {definition.settings.title}
         </h2>
@@ -914,6 +1002,199 @@ function Preview({ definition }: { definition: FormDefinition }) {
         />
       </div>
     </Card>
+  );
+}
+
+/**
+ * Copy the whole form as JSON (to reuse it for another event or keep a copy) or paste one in.
+ * Imports go through the same checks as saving.
+ */
+function JsonTools({ definition, onImport }: { definition: FormDefinition; onImport: (definition: FormDefinition) => Promise<boolean> }) {
+  const { toast } = useUi();
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <Card className="p-5">
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold">Form JSON: copy or import</summary>
+        <p className="m-0 mt-2 text-[13px] text-ink/55">
+          Copy this form to start another one from it, or paste a form&apos;s JSON to replace everything here.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              void navigator.clipboard?.writeText(JSON.stringify(definition, null, 2)).then(
+                () => toast("Form JSON copied."),
+                () => setText(JSON.stringify(definition, null, 2)),
+              );
+            }}
+          >
+            Copy this form&apos;s JSON
+          </Button>
+        </div>
+        <textarea
+          aria-label="Form JSON to import"
+          rows={8}
+          spellCheck={false}
+          placeholder='{"settings": {...}, "sections": [...]}'
+          className={`${adminInput} mt-3 resize-y font-mono text-[12px]`}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setError("");
+          }}
+        />
+        {error && <p className="m-0 mt-1 text-[13px] text-red-600">{error}</p>}
+        <Button
+          size="sm"
+          className="mt-2"
+          disabled={!text.trim()}
+          onClick={async () => {
+            let parsed: unknown;
+            try {
+              parsed = JSON.parse(text);
+            } catch {
+              return setError("That isn't valid JSON.");
+            }
+            const result = sanitizeDefinition(parsed);
+            if (!result.form) return setError(result.error ?? "That form can't be used.");
+            if (await onImport(result.form)) setText("");
+          }}
+        >
+          Import and replace
+        </Button>
+      </details>
+    </Card>
+  );
+}
+
+/** A copy of a section with fresh ids, so its answers are stored separately. */
+function duplicateSection(section: FormSection): FormSection {
+  const ids = new Map(section.fields.map((f) => [f.id, newId("f_")]));
+  return {
+    ...structuredClone(section),
+    id: newId("s_"),
+    title: section.title ? `${section.title} (copy)` : "",
+    fields: section.fields.map((f) => {
+      const copy = { ...structuredClone(f), id: ids.get(f.id)! };
+      // Conditions inside the section follow the copied questions.
+      if (copy.showIf && ids.has(copy.showIf.fieldId)) copy.showIf = { ...copy.showIf, fieldId: ids.get(copy.showIf.fieldId)! };
+      return copy;
+    }),
+  };
+}
+
+/** "Show this section: Always / Only if <earlier choice question> is …" */
+function SectionCondition({
+  section,
+  choiceFields,
+  onChange,
+}: {
+  section: FormSection;
+  choiceFields: FormField[];
+  onChange: (showIf: FormSection["showIf"]) => void;
+}) {
+  const condition = section.showIf ? choiceFields.find((f) => f.id === section.showIf!.fieldId) : undefined;
+  if (choiceFields.length === 0 && !section.showIf) return null;
+  return (
+    <div className={`mb-4 rounded-lg p-3 ${section.showIf ? "bg-brand/10 ring-1 ring-brand/30" : "bg-black/[0.025]"}`}>
+      <Label
+        htmlFor={`${section.id}-cond`}
+        hint='Show this whole section only for certain answers to an earlier choice question. Example: ask "Team size" (2, 3, 4), then show "Member 3" only for 3 or 4.'
+      >
+        Show this section
+      </Label>
+      <select
+        id={`${section.id}-cond`}
+        className={adminInput}
+        value={section.showIf?.fieldId ?? ""}
+        onChange={(e) => onChange(e.target.value ? { fieldId: e.target.value, anyOf: [] } : null)}
+      >
+        <option value="">Always</option>
+        {choiceFields.map((f) => (
+          <option key={f.id} value={f.id}>
+            Only if &ldquo;{f.label || "Untitled question"}&rdquo; is…
+          </option>
+        ))}
+      </select>
+      {condition && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+          {(condition.options ?? []).map((option) => (
+            <label key={option} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--color-ember)]"
+                checked={section.showIf!.anyOf.includes(option)}
+                onChange={(e) =>
+                  onChange({
+                    fieldId: condition.id,
+                    anyOf: e.target.checked ? [...section.showIf!.anyOf, option] : section.showIf!.anyOf.filter((o) => o !== option),
+                  })
+                }
+              />
+              {option}
+            </label>
+          ))}
+          {section.showIf!.anyOf.length === 0 && (
+            <p className="m-0 w-full text-[12px] text-amber-700">Tick at least one answer, or the condition is ignored.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Upload, preview and remove the wide image shown at the top of the form. */
+function BannerControl({ formId, url, onChange }: { formId: string; url: string; onChange: (url: string) => void }) {
+  const { toast } = useUi();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div>
+      <Label htmlFor="banner" hint="A wide image across the top of the form, like a Google Forms header. 1600 × 400 px (4:1) works best; JPG, PNG or WebP up to 5 MB.">
+        Banner image
+      </Label>
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="Banner preview" className="mb-2 block aspect-[4/1] w-full rounded-lg object-cover ring-1 ring-black/10" />
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <label
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-ink px-3 py-2 text-sm font-medium text-white hover:bg-ink/85 ${busy ? "pointer-events-none opacity-60" : ""}`}
+        >
+          {busy && <Spinner />}
+          {busy ? "Uploading…" : url ? "Replace image" : "Upload image"}
+          <input
+            id="banner"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={busy}
+            onChange={async (e) => {
+              const chosen = e.target.files?.[0];
+              e.target.value = "";
+              if (!chosen) return;
+              setBusy(true);
+              try {
+                const prepared = await prepareImage(chosen).catch(() => chosen);
+                const { url: uploaded } = await apiUpload<{ url: string }>(`/forms/${formId}/banner`, "banner", prepared);
+                onChange(uploaded);
+                toast("Banner uploaded. Click Save to publish it.");
+              } catch (error) {
+                toast(error instanceof Error ? error.message : "Upload failed.", "error");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </label>
+        {url && (
+          <Button size="sm" variant="ghost" className="text-red-600" onClick={() => onChange("")}>
+            Remove
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -1074,11 +1355,12 @@ function FieldEditor({
           </div>
           <div>
             <Label htmlFor={`${field.id}-help`}>Help text (optional)</Label>
-            <input
+            <RichTextInput
               id={`${field.id}-help`}
-              className={adminInput}
+              rows={2}
+              headings={false}
               value={field.help ?? ""}
-              onChange={(e) => set({ help: e.target.value })}
+              onChange={(help) => set({ help })}
             />
           </div>
 
