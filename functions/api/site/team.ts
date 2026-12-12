@@ -13,7 +13,7 @@ export const onRequestGet = async ({ env }: PublicContext) => {
         // Only what the page shows: no edit history.
         members: g.members.map(({ id, name, role, photo, linkedin, email }) => ({ id, name, role, photo, linkedin, email })),
       }));
-    return json({ groups }, 200, { "cache-control": "public, max-age=30, stale-while-revalidate=300" });
+    return json({ groups }, 200, { "cache-control": "public, max-age=10" });
   } catch (error) {
     return errorResponse(error);
   }
