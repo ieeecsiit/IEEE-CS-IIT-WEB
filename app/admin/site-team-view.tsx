@@ -157,7 +157,7 @@ export function SiteTeamView() {
                 <div className="relative aspect-square bg-black/[0.04]">
                   {member.photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={member.photo} alt="" className="size-full object-cover" draggable={false} />
+                    <img src={member.photo} alt="" className="size-full object-cover object-[50%_12%]" draggable={false} />
                   ) : (
                     <span className="grid size-full place-items-center text-3xl text-ink/25">👤</span>
                   )}
@@ -268,7 +268,9 @@ function MemberDialog({
     if (!file) return;
     setUploading(true);
     try {
-      const prepared = await prepareImage(file);
+      // Committee photos show at most ~400px wide: 1200px on the long side keeps them sharp on
+      // high-resolution screens at a fraction of the download.
+      const prepared = await prepareImage(file, { maxSide: 1200, keepIfUnder: 300 * 1024 });
       const { url } = await apiUpload<{ url: string }>("/site/photo", "photo", prepared);
       set({ photo: url });
     } catch (e) {
@@ -301,7 +303,7 @@ function MemberDialog({
           <div className="relative aspect-square overflow-hidden rounded-xl bg-black/[0.04] ring-1 ring-black/[0.08]">
             {member.photo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={member.photo} alt="" className="size-full object-cover" />
+              <img src={member.photo} alt="" className="size-full object-cover object-[50%_12%]" />
             ) : (
               <span className="grid size-full place-items-center text-4xl text-ink/25">👤</span>
             )}

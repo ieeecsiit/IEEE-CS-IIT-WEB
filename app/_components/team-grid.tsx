@@ -19,7 +19,7 @@ function SocialLink({ href, icon, label }: { href: string; icon: string; label: 
 }
 
 const photoClass =
-  "aspect-square w-full rounded-t-[10px] object-cover grayscale-20 transition-[filter] duration-300 group-hover:grayscale-0";
+  "aspect-square w-full rounded-t-[10px] object-cover object-[50%_12%] grayscale-20 transition-[filter] duration-300 group-hover:grayscale-0";
 
 /** Photos bundled with the site go through next/image; ones uploaded in the admin panel are plain images. */
 function TeamPhoto({ member }: { member: TeamMember }) {

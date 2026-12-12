@@ -31,7 +31,9 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
-export async function prepareImage(file: File): Promise<File> {
+export async function prepareImage(file: File, options: { maxSide?: number; keepIfUnder?: number } = {}): Promise<File> {
+  const maxSide = options.maxSide ?? MAX_SIDE;
+  const keepIfUnder = options.keepIfUnder ?? KEEP_IF_UNDER;
   const heic = isHeic(file);
   if (!heic && !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
 
@@ -45,8 +47,8 @@ export async function prepareImage(file: File): Promise<File> {
   const width = "naturalWidth" in image ? image.naturalWidth : image.width;
   const height = "naturalHeight" in image ? image.naturalHeight : image.height;
   if (!width || !height) return file;
-  const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
-  if (!heic && scale === 1 && file.size <= KEEP_IF_UNDER) return file;
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  if (!heic && scale === 1 && file.size <= keepIfUnder) return file;
 
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
