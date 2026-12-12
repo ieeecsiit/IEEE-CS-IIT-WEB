@@ -44,39 +44,55 @@ export function HomeCards() {
       <Container>
         <div className={`grid gap-6 ${cards.length > 1 ? "md:grid-cols-2" : ""}`}>
           {cards.map((card) => {
-            const accent = card.accentColor || undefined;
+            const status = card.opensAt ? `Opens ${when(card.opensAt)}` : card.closesAt ? `Closes ${when(card.closesAt)}` : "Open now";
+            const button = (
+              <span className="inline-flex items-center gap-2 rounded-full bg-white px-[clamp(1.1rem,2.5vw,1.75rem)] py-[clamp(0.7rem,1.6vw,1rem)] text-[clamp(0.95rem,1.6vw,1.125rem)] leading-none font-medium text-ink shadow-[0_10px_30px_-10px_rgba(0,0,0,0.5)] transition-colors duration-300 group-hover:bg-brand">
+                {card.buttonLabel}
+                <span aria-hidden>→</span>
+              </span>
+            );
+
+            // With an image: the banner is the card, with the white button on it (below it on phones). The banner carries the
+            // event's own title and artwork, so the title is for screen readers only.
+            if (card.imageUrl) {
+              return (
+                <Link
+                  key={card.slug}
+                  href={card.href}
+                  className={`group relative block overflow-hidden rounded-[28px] bg-ink shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] ring-1 ring-black/10 transition-transform duration-500 ease-out-quart hover:-translate-y-1 ${cards.length > 1 ? "sm:aspect-[16/7]" : "sm:aspect-[4/1]"}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={card.imageUrl}
+                    alt=""
+                    className="block aspect-[4/1] w-full object-cover transition-transform duration-[900ms] ease-out-quart group-hover:scale-[1.03] sm:absolute sm:inset-0 sm:aspect-auto sm:size-full"
+                  />
+                  <span className="sr-only">
+                    {card.title}. {card.text} {status}.
+                  </span>
+                  {/* Phones: below the banner, so it doesn't cover the artwork. Larger screens: on it. */}
+                  <span className="flex justify-end p-3 sm:absolute sm:right-[clamp(0.9rem,2.5vw,2rem)] sm:bottom-[clamp(0.9rem,2.5vw,2rem)] sm:p-0">{button}</span>
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={card.slug}
                 href={card.href}
-                className="group relative flex flex-col overflow-hidden rounded-[28px] bg-ink text-white shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] ring-1 ring-black/10 transition-transform duration-500 ease-out-quart hover:-translate-y-1"
+                className="group relative flex flex-wrap items-end justify-between gap-x-8 gap-y-6 overflow-hidden rounded-[28px] bg-ink px-[clamp(1.5rem,4vw,3rem)] py-[clamp(1.5rem,3.5vw,2.5rem)] text-white shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] ring-1 ring-black/10 transition-transform duration-500 ease-out-quart hover:-translate-y-1"
               >
-                {card.imageUrl && (
-                  <div className={`relative w-full overflow-hidden ${cards.length > 1 ? "aspect-[16/7]" : "aspect-[4/1] max-sm:aspect-[5/2]"}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={card.imageUrl}
-                      alt=""
-                      className="absolute inset-0 size-full object-cover transition-transform duration-[900ms] ease-out-quart group-hover:scale-[1.04]"
-                    />
-                  </div>
-                )}
-                <div className="flex flex-1 flex-wrap items-end justify-between gap-x-8 gap-y-6 px-[clamp(1.5rem,4vw,3rem)] py-[clamp(1.5rem,3.5vw,2.5rem)]">
-                  <div className="max-w-[46ch]">
-                    <span
-                      className="mb-3 inline-block rounded-full px-3 py-1.5 text-sm leading-none font-medium text-ink"
-                      style={{ background: accent ?? "var(--color-brand)" }}
-                    >
-                      {card.opensAt ? `Opens ${when(card.opensAt)}` : card.closesAt ? `Closes ${when(card.closesAt)}` : "Open now"}
-                    </span>
-                    <h2 className="m-0 text-[clamp(1.8rem,3.4vw,2.8rem)] leading-[1.05] font-medium tracking-[-0.02em]">{card.title}</h2>
-                    {card.text && <p className="mt-3 mb-0 text-lg leading-snug font-light text-white/75">{card.text}</p>}
-                  </div>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-4 text-lg leading-none font-medium text-ink transition-colors duration-300 group-hover:bg-brand">
-                    {card.buttonLabel}
-                    <span aria-hidden>→</span>
+                <div className="max-w-[46ch]">
+                  <span
+                    className="mb-3 inline-block rounded-full px-3 py-1.5 text-sm leading-none font-medium text-ink"
+                    style={{ background: card.accentColor || "var(--color-brand)" }}
+                  >
+                    {status}
                   </span>
+                  <h2 className="m-0 text-[clamp(1.8rem,3.4vw,2.8rem)] leading-[1.05] font-medium tracking-[-0.02em]">{card.title}</h2>
+                  {card.text && <p className="mt-3 mb-0 text-lg leading-snug font-light text-white/75">{card.text}</p>}
                 </div>
+                {button}
               </Link>
             );
           })}

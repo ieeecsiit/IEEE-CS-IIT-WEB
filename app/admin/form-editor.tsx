@@ -727,7 +727,7 @@ export function FormEditor({
             <div>
               <h2 className="m-0 text-base font-semibold">Home page card</h2>
               <p className="m-0 mt-1 text-[13px] text-ink/60">
-                A card on the site&apos;s home page that links to this form. It shows while the form is open, or scheduled to open, and disappears when it closes.
+                A card on the site&apos;s home page that links to this form. It shows while the form is open, or scheduled to open, and disappears when it closes. With an image, the card is the image with a white button on it; without one, it shows the title and text.
               </p>
             </div>
             <Toggle
