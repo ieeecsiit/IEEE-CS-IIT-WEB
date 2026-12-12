@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Container } from "./container";
 
@@ -22,6 +21,7 @@ const when = (iso: string) =>
 /**
  * Cards for open forms (event registrations, calls) on the home page. Edited in the admin panel:
  * Forms → a form → Home page card. Loaded in the browser, so changes show without a rebuild.
+ * Plain links (not next/link): a full page load, so the form opens with the CS intro animation.
  */
 export function HomeCards() {
   const [cards, setCards] = useState<HomeCard[]>([]);
@@ -56,7 +56,7 @@ export function HomeCards() {
             // event's own title and artwork, so the title is for screen readers only.
             if (card.imageUrl) {
               return (
-                <Link
+                <a
                   key={card.slug}
                   href={card.href}
                   className={`group relative block overflow-hidden rounded-[28px] bg-ink shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] ring-1 ring-black/10 transition-transform duration-500 ease-out-quart hover:-translate-y-1 ${cards.length > 1 ? "sm:aspect-[16/7]" : "sm:aspect-[4/1]"}`}
@@ -72,12 +72,12 @@ export function HomeCards() {
                   </span>
                   {/* Phones: below the banner, so it doesn't cover the artwork. Larger screens: on it. */}
                   <span className="flex justify-end p-3 sm:absolute sm:right-[clamp(0.9rem,2.5vw,2rem)] sm:bottom-[clamp(0.9rem,2.5vw,2rem)] sm:p-0">{button}</span>
-                </Link>
+                </a>
               );
             }
 
             return (
-              <Link
+              <a
                 key={card.slug}
                 href={card.href}
                 className="group relative flex flex-wrap items-end justify-between gap-x-8 gap-y-6 overflow-hidden rounded-[28px] bg-ink px-[clamp(1.5rem,4vw,3rem)] py-[clamp(1.5rem,3.5vw,2.5rem)] text-white shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] ring-1 ring-black/10 transition-transform duration-500 ease-out-quart hover:-translate-y-1"
@@ -93,7 +93,7 @@ export function HomeCards() {
                   {card.text && <p className="mt-3 mb-0 text-lg leading-snug font-light text-white/75">{card.text}</p>}
                 </div>
                 {button}
-              </Link>
+              </a>
             );
           })}
         </div>
