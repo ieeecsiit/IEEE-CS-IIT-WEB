@@ -571,7 +571,7 @@ export function FormEditor({
                 label="Email applicants a copy of their answers"
                 hint={
                   fields.some((f) => f.type === "email")
-                    ? `Sent from ieeecs@iit.ac.lk with their answers${settings.allowEdits ? " and their private link to change or withdraw the response" : ""}.`
+                    ? `Sent from ieeecsofiit.forms@gmail.com with their answers${settings.allowEdits ? " and their private link to change or withdraw the response" : ""}.`
                     : "Add an Email question first: the copy goes to the address given there."
                 }
               />

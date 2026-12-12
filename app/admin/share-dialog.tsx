@@ -151,7 +151,7 @@ export function ShareDialog({ open, onClose, formId, formTitle }: { open: boolea
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="size-4 accent-[var(--color-ember)]" />
-                Email them from ieeecs@iit.ac.lk
+                Email them from ieeecsofiit.forms@gmail.com
               </label>
               <Button type="submit" variant="primary" disabled={busy || parsed.length === 0 || invalid.length > 0 || !roleId}>
                 {busy ? <Spinner /> : `Share${parsed.length > 1 ? ` with ${parsed.length}` : ""}`}

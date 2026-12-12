@@ -1,13 +1,17 @@
 /**
  * IEEE CS SBC of IIT website: email sender.
  *
- * Runs in a Google account at IIT, ideally ieeecs@iit.ac.lk (any committee member's IIT account
- * works too; emails then come from that address, with replies going to ieeecs@iit.ac.lk). Every minute it collects the
- * emails the website has queued (invitations like "X shared a form with you") and sends them with
- * Gmail, from ieeecs@iit.ac.lk. Free: Google Workspace allows about 1,500 recipients a day.
+ * Runs in the chapter's sending account, ieeecsofiit.forms@gmail.com. Every minute it collects the emails
+ * the website has queued (invitations like "X shared a form with you", and copies of applicants'
+ * answers) and sends them with Gmail from that address. Replies go to ieeecs@iit.ac.lk.
+ *
+ * Free: a Gmail account can email 100 recipients a day. The website keeps applicant copies to 80 a
+ * day and sends invitations first; anything over the limit goes out the next day. (Run from an IIT
+ * Google Workspace account instead, the limit is about 1,500.)
  *
  * Setup (once):
- *   1. script.google.com, signed in as ieeecs@iit.ac.lk → New project → paste this file.
+ *   1. script.google.com, signed in as ieeecsofiit.forms@gmail.com (check the account picture, top right)
+ *      → New project → delete the sample code → paste this file → Save.
  *   2. Choose `setup` in the function menu → Run → allow the permissions it asks for.
  *   3. Open "Execution log": copy the secret it printed.
  *   4. Cloudflare → Workers & Pages → ieee-cs-iit-web → Settings → Variables and Secrets → Add →

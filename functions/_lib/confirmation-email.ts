@@ -11,7 +11,7 @@ import { now } from "./http";
 /**
  * "We got your application" email to the applicant: a copy of their answers and, if editing is
  * on, their private edit link. Same look as the invite and alert emails. Queued in the outbox and
- * sent from ieeecs@iit.ac.lk by the Apps Script (docs/apps-script/outbox.gs).
+ * sent from ieeecsofiit.forms@gmail.com by the Apps Script (docs/apps-script/outbox.gs).
  */
 
 const BRAND = "#ffa300";
@@ -20,8 +20,8 @@ const MUTED = "#6b6b6b";
 
 /** Per address per day, so the form can't be used to flood someone's inbox. */
 const PER_ADDRESS_PER_DAY = 3;
-/** All confirmations per day, well inside Google's daily sending limit. */
-const PER_DAY = 400;
+/** All confirmations per day. The sender is a free Gmail account (100 recipients a day), so this leaves room for invites. */
+const PER_DAY = 80;
 
 const escape = (text: string) =>
   text.replace(

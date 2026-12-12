@@ -261,9 +261,12 @@ it, or revoked, sees "You're not allowed here", and the attempt is written to th
 - **Profiles:** each person's teams, the forms they can access, what they did, and every change to
   their access. Anyone can open their own profile from the top bar.
 
-Invitation emails are queued in the `outbox` table and sent by a Google Apps Script running in the
-ieeecs@iit.ac.lk account (`docs/apps-script/outbox.gs`; setup steps are at the top of that file).
-Cloudflare's free plan can only email pre-verified addresses, so this keeps sending free.
+Invitation emails and applicant copies are queued in the `outbox` table and sent by a Google Apps
+Script running in the chapter's sending account, **ieeecsofiit.forms@gmail.com**
+(`docs/apps-script/outbox.gs`; setup steps are at the top of that file). Replies go to
+ieeecs@iit.ac.lk. Cloudflare's free plan can only email pre-verified addresses, so this keeps sending
+free. A Gmail account can email 100 recipients a day: invitations go first, and anything over the
+limit goes out the next day.
 
 **Cloudflare Access policy:** the "Committee admins" policy on the "IEEE CS Forms Admin" Access
 application must allow **Emails ending in `@iit.ac.lk`**, so invited people can sign in. Who gets in
@@ -297,8 +300,9 @@ say when it opens. The forms list shows the form as "Opens …".
 
 Turn on **Email applicants a copy of their answers** to send each applicant their answers (and their
 private edit link, if editing is on) at the form's first Email question. It goes through the same
-Apps Script outbox as invites, from ieeecs@iit.ac.lk. To stop the form being used to flood someone's
-inbox, an address gets at most 3 confirmations a day, and at most 400 go out a day in total.
+Apps Script outbox as invites, from ieeecsofiit.forms@gmail.com. To stop the form being used to
+flood someone's inbox, an address gets at most 3 copies a day, and at most 80 are queued a day in
+total, which leaves room in Gmail's 100-a-day limit for invitations.
 
 ### Form stats
 

@@ -11,7 +11,7 @@ export type Env = {
   TURNSTILE_SECRET_KEY?: string;
   /** Local development only (.dev.vars): sign in to the admin API as this email on localhost. */
   DEV_ADMIN_EMAIL?: string;
-  /** Shared secret for the ieeecs@iit.ac.lk Apps Script that sends queued emails (docs/apps-script). */
+  /** Shared secret for the ieeecsofiit.forms@gmail.com Apps Script that sends queued emails (docs/apps-script). */
   OUTBOX_SECRET?: string;
 };
 

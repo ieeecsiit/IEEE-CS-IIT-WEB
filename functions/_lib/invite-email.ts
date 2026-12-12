@@ -1,6 +1,6 @@
 /**
  * "X shared a form with you" and "You've been added" emails. Same look as the response alerts:
- * tables and inline styles so every email app renders it. Sent from ieeecs@iit.ac.lk by the
+ * tables and inline styles so every email app renders it. Sent from ieeecsofiit.forms@gmail.com by the
  * Apps Script outbox (docs/apps-script/outbox.gs).
  */
 
