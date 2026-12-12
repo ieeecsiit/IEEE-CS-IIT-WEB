@@ -304,6 +304,19 @@ export function VolunteerForm({ mode = "volunteer" }: { mode?: "volunteer" | "fo
                 })}
               </p>
             )}
+            {settings.titleButton?.label && settings.titleButton.url && (
+              <div className="mt-6">
+                <a
+                  href={settings.titleButton.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full bg-ink px-7 py-4 text-lg leading-none font-medium text-white transition-colors duration-300 hover:bg-brand hover:text-ink"
+                >
+                  {settings.titleButton.label}
+                  <span aria-hidden>↗</span>
+                </a>
+              </div>
+            )}
             {settings.intro && (
               <a
                 href="#apply"

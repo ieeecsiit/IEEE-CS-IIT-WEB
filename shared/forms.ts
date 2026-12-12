@@ -124,7 +124,13 @@ export type FormSettings = {
   fontStyle: FontStyle;
   /** A card on the home page that links to this form while it is open (or opening soon). */
   homeCard: HomeCard;
+  /** A black button under the form's title, e.g. to a guidelines booklet. Hidden without a label and link. */
+  titleButton: TitleButton;
 };
+
+export type TitleButton = { label: string; url: string };
+export const DEFAULT_TITLE_BUTTON: TitleButton = { label: "", url: "" };
+const WEB_URL = /^https?:\/\/[^\s]+$/i;
 
 export type HomeCard = {
   enabled: boolean;
@@ -192,6 +198,7 @@ export function withDefaults(settings: Partial<FormSettings>): FormSettings {
     fontStyle: "site",
     ...settings,
     homeCard: { ...DEFAULT_HOME_CARD, ...settings.homeCard },
+    titleButton: { ...DEFAULT_TITLE_BUTTON, ...settings.titleButton },
   };
 }
 
@@ -378,6 +385,12 @@ export function validateAnswers(
 
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
 
+function sanitizeTitleButton(input: unknown): TitleButton {
+  const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const url = str(raw.url, 2000).trim();
+  return { label: str(raw.label, 60).trim(), url: WEB_URL.test(url) ? url : "" };
+}
+
 function sanitizeHomeCard(input: unknown): HomeCard {
   const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   return {
@@ -416,6 +429,7 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     accentColor: typeof rs.accentColor === "string" && HEX_COLOR.test(rs.accentColor) ? rs.accentColor.toLowerCase() : "",
     fontStyle: FONT_STYLES.includes(rs.fontStyle as FontStyle) ? (rs.fontStyle as FontStyle) : "site",
     homeCard: sanitizeHomeCard(rs.homeCard),
+    titleButton: sanitizeTitleButton(rs.titleButton),
   };
   if (!settings.title) return { error: "The form needs a title." };
   if (settings.opensAt && settings.closesAt && settings.opensAt >= settings.closesAt) return { error: "The deadline must be after the opening time." };
@@ -549,6 +563,7 @@ export function blankForm(): FormDefinition {
       accentColor: "",
       fontStyle: "site",
       homeCard: { ...DEFAULT_HOME_CARD },
+      titleButton: { ...DEFAULT_TITLE_BUTTON },
     },
     sections: [{ id: newId("s_"), title: "", fields: [{ id: newId("f_"), type: "short_text", label: "Full name", required: true }] }],
   };
@@ -616,6 +631,7 @@ For further information, contact:
       accentColor: "",
       fontStyle: "site",
       homeCard: { ...DEFAULT_HOME_CARD },
+      titleButton: { ...DEFAULT_TITLE_BUTTON },
     },
     sections: [
       {
@@ -703,6 +719,7 @@ export function contactTemplate(): FormDefinition {
       accentColor: "",
       fontStyle: "site",
       homeCard: { ...DEFAULT_HOME_CARD },
+      titleButton: { ...DEFAULT_TITLE_BUTTON },
     },
     sections: [
       {

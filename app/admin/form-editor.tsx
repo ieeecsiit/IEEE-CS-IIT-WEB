@@ -8,6 +8,7 @@ import {
   allFields,
   DEFAULT_HOME_CARD,
   DEFAULT_PRIVACY_NOTICE,
+  DEFAULT_TITLE_BUTTON,
   FIELD_TYPE_LABELS,
   FIELD_TYPES,
   FILE_KIND_LABELS,
@@ -18,6 +19,7 @@ import {
   HOME_CARD_LIMITS,
   isChoice,
   type HomeCard,
+  type TitleButton,
   MAX_FILE_MB,
   newId,
   sanitizeDefinition,
@@ -283,6 +285,9 @@ export function FormEditor({
   const fields = allFields(draft.definition);
   // Forms saved (or imported) before home page cards existed have no homeCard yet.
   const homeCard: HomeCard = { ...DEFAULT_HOME_CARD, ...settings.homeCard };
+  const titleButton: TitleButton = { ...DEFAULT_TITLE_BUTTON, ...settings.titleButton };
+  const setTitleButton = (patch: Partial<TitleButton>) =>
+    update((d) => void (d.settings.titleButton = { ...DEFAULT_TITLE_BUTTON, ...d.settings.titleButton, ...patch }));
   const setCard = (patch: Partial<HomeCard>) =>
     update((d) => void (d.settings.homeCard = { ...DEFAULT_HOME_CARD, ...d.settings.homeCard, ...patch }));
 
@@ -696,6 +701,33 @@ export function FormEditor({
               </div>
               {settings.accentColor && !/^#[0-9a-f]{6}$/i.test(settings.accentColor) && (
                 <p className="m-0 mt-1 text-[12px] text-amber-700">Use a 6-digit colour code like #8d6522, or it&apos;s ignored.</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="title-button-label" hint="A black button under the form's title, e.g. to a guidelines booklet. Opens in a new tab. Leave empty for none.">
+                Button under the title
+              </Label>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+                <input
+                  id="title-button-label"
+                  aria-label="Button label"
+                  className={adminInput}
+                  maxLength={60}
+                  placeholder="Delegate Booklet"
+                  value={titleButton.label}
+                  onChange={(e) => setTitleButton({ label: e.target.value })}
+                />
+                <input
+                  aria-label="Button link"
+                  type="url"
+                  className={adminInput}
+                  placeholder="https://drive.google.com/…"
+                  value={titleButton.url}
+                  onChange={(e) => setTitleButton({ url: e.target.value })}
+                />
+              </div>
+              {titleButton.label && !/^https?:\/\/\S+$/i.test(titleButton.url.trim()) && (
+                <p className="m-0 mt-1 text-[12px] text-amber-700">Add a link starting with https://, or the button won&apos;t show.</p>
               )}
             </div>
             <div>
