@@ -28,9 +28,9 @@ export const onRequestGet = async ({ env, params, request }: PublicContext) => {
   // ?s=qr / wa / ig …: where the link was shared, for the form's stats.
   const s = new URL(request.url).searchParams.get("s") ?? "";
   const source = (STAT_SOURCES as readonly string[]).includes(s) ? s : "";
-  let title = "Volunteer with IEEE CS SBC of IIT";
+  let title = "Forms | IEEE CS SBC of IIT";
   let description = "Apply online with the IEEE Computer Society Student Branch Chapter of IIT.";
-  let target = "/volunteer?intro";
+  let target = "/forms?intro";
 
   try {
     const row = await env.DB.prepare("SELECT * FROM forms WHERE slug = ?").bind(slug).first<FormRow>();
@@ -45,10 +45,10 @@ export const onRequestGet = async ({ env, params, request }: PublicContext) => {
           ? `Opens ${new Date(settings.opensAt!).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Colombo" })} (Sri Lanka time). ${summary(settings.intro)}`.slice(0, 200)
           : settings.closedMessage || "This form is closed.";
       // Contact form: send people to the Contact page instead.
-      target = slug === "contact" ? "/contact" : `/volunteer?f=${encodeURIComponent(form.slug)}&intro${source ? `&s=${source}` : ""}`;
+      target = slug === "contact" ? "/contact" : `/forms?f=${encodeURIComponent(form.slug)}&intro${source ? `&s=${source}` : ""}`;
     }
   } catch {
-    // Database hiccup: still send people to the volunteer page.
+    // Database hiccup: still send people to the forms page.
   }
 
   const url = `${origin}/f/${encodeURIComponent(slug)}`;

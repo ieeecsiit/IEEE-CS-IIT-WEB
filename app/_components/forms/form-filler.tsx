@@ -68,7 +68,7 @@ export const readApplied = (slug: string) =>
   readStored<Applied>(appliedKey(slug), 400);
 export const clearApplied = (slug: string) => store(appliedKey(slug), null);
 export const editLinkFor = (slug: string, id: string, token: string) =>
-  `${window.location.origin}/volunteer?f=${encodeURIComponent(slug)}#edit=${id}.${token}`;
+  `${window.location.origin}/forms?f=${encodeURIComponent(slug)}#edit=${id}.${token}`;
 
 // ---------------------------------------------------------------------------------------------
 

@@ -6,6 +6,7 @@ import { prepareImage } from "@/app/_components/forms/image-prep";
 import { RichText } from "@/app/_components/forms/rich-text";
 import {
   allFields,
+  DEFAULT_HOME_CARD,
   DEFAULT_PRIVACY_NOTICE,
   FIELD_TYPE_LABELS,
   FIELD_TYPES,
@@ -14,7 +15,9 @@ import {
   FONT_STYLE_LABELS,
   FONT_STYLE_STACKS,
   FONT_STYLES,
+  HOME_CARD_LIMITS,
   isChoice,
+  type HomeCard,
   MAX_FILE_MB,
   newId,
   sanitizeDefinition,
@@ -278,6 +281,10 @@ export function FormEditor({
 
   const { settings, sections } = draft.definition;
   const fields = allFields(draft.definition);
+  // Forms saved (or imported) before home page cards existed have no homeCard yet.
+  const homeCard: HomeCard = { ...DEFAULT_HOME_CARD, ...settings.homeCard };
+  const setCard = (patch: Partial<HomeCard>) =>
+    update((d) => void (d.settings.homeCard = { ...DEFAULT_HOME_CARD, ...d.settings.homeCard, ...patch }));
 
   return (
     <>
@@ -540,8 +547,8 @@ export function FormEditor({
               <Toggle
                 checked={settings.listed}
                 onChange={(v) => update((d) => void (d.settings.listed = v))}
-                label="Show on the /volunteer page"
-                hint="Turn off for forms you only share by link, like the Contact form."
+                label="List with the volunteer calls on the /volunteer page"
+                hint="Turn off for anything that isn't a volunteer call, like event registrations and the Contact form. Every form has its own link either way."
               />
               <Toggle
                 checked={settings.allowEdits}
@@ -713,6 +720,83 @@ export function FormEditor({
                 </span>
               </div>
             </div>
+          </Card>
+
+          {/* Home page card */}
+          <Card className="grid gap-4 p-5">
+            <div>
+              <h2 className="m-0 text-base font-semibold">Home page card</h2>
+              <p className="m-0 mt-1 text-[13px] text-ink/60">
+                A card on the site&apos;s home page that links to this form. It shows while the form is open, or scheduled to open, and disappears when it closes.
+              </p>
+            </div>
+            <Toggle
+              checked={homeCard.enabled}
+              onChange={(v) => setCard({ enabled: v })}
+              label="Show a card for this form on the home page"
+            />
+            {homeCard.enabled && (
+              <>
+                <div>
+                  <Label htmlFor="card-title" hint="Leave empty to use the form's title.">
+                    Card title
+                  </Label>
+                  <input
+                    id="card-title"
+                    className={adminInput}
+                    maxLength={HOME_CARD_LIMITS.title}
+                    placeholder={settings.title}
+                    value={homeCard.title}
+                    onChange={(e) => setCard({ title: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="card-text" hint="A line or two under the title. Optional.">
+                    Card text
+                  </Label>
+                  <textarea
+                    id="card-text"
+                    rows={2}
+                    className={`${adminInput} resize-y`}
+                    maxLength={HOME_CARD_LIMITS.text}
+                    placeholder="The ultimate CTF showdown is here. Register your team by 20 December."
+                    value={homeCard.text}
+                    onChange={(e) => setCard({ text: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="card-button" hint={'Leave empty for "Register now".'}>
+                    Button label
+                  </Label>
+                  <input
+                    id="card-button"
+                    className={`${adminInput} max-w-xs`}
+                    maxLength={HOME_CARD_LIMITS.buttonLabel}
+                    placeholder="Register now"
+                    value={homeCard.buttonLabel}
+                    onChange={(e) => setCard({ buttonLabel: e.target.value })}
+                  />
+                </div>
+                <BannerControl
+                  formId={form.id}
+                  id="card-image"
+                  label="Card image"
+                  hint={
+                    settings.bannerUrl
+                      ? "Leave empty to use the form's banner. A wide image works best (1600 × 400 px); JPG, PNG or WebP up to 5 MB."
+                      : "A wide image works best (1600 × 400 px); JPG, PNG or WebP up to 5 MB. Optional."
+                  }
+                  url={homeCard.imageUrl}
+                  onChange={(url) => setCard({ imageUrl: url })}
+                />
+                {!homeCard.imageUrl && settings.bannerUrl && (
+                  <p className="m-0 -mt-2 text-[12px] text-ink/50">Using the form&apos;s banner.</p>
+                )}
+                {!form.isOpen && (
+                  <p className="m-0 text-[12px] text-amber-700">The form is closed, so the card won&apos;t show until you open it.</p>
+                )}
+              </>
+            )}
           </Card>
 
           {/* Sections and questions */}
@@ -1172,17 +1256,31 @@ function SectionCondition({
 }
 
 /** Upload, preview and remove the wide image shown at the top of the form. */
-function BannerControl({ formId, url, onChange }: { formId: string; url: string; onChange: (url: string) => void }) {
+function BannerControl({
+  formId,
+  url,
+  onChange,
+  id = "banner",
+  label = "Banner image",
+  hint = "A wide image across the top of the form, like a Google Forms header. 1600 × 400 px (4:1) works best; JPG, PNG or WebP up to 5 MB.",
+}: {
+  formId: string;
+  url: string;
+  onChange: (url: string) => void;
+  id?: string;
+  label?: string;
+  hint?: string;
+}) {
   const { toast } = useUi();
   const [busy, setBusy] = useState(false);
   return (
     <div>
-      <Label htmlFor="banner" hint="A wide image across the top of the form, like a Google Forms header. 1600 × 400 px (4:1) works best; JPG, PNG or WebP up to 5 MB.">
-        Banner image
+      <Label htmlFor={id} hint={hint}>
+        {label}
       </Label>
       {url && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="Banner preview" className="mb-2 block aspect-[4/1] w-full rounded-lg object-cover ring-1 ring-black/10" />
+        <img src={url} alt={`${label} preview`} className="mb-2 block aspect-[4/1] w-full rounded-lg object-cover ring-1 ring-black/10" />
       )}
       <div className="flex flex-wrap items-center gap-2">
         <label
@@ -1191,7 +1289,7 @@ function BannerControl({ formId, url, onChange }: { formId: string; url: string;
           {busy && <Spinner />}
           {busy ? "Uploading…" : url ? "Replace image" : "Upload image"}
           <input
-            id="banner"
+            id={id}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
@@ -1205,7 +1303,7 @@ function BannerControl({ formId, url, onChange }: { formId: string; url: string;
                 const prepared = await prepareImage(chosen).catch(() => chosen);
                 const { url: uploaded } = await apiUpload<{ url: string }>(`/forms/${formId}/banner`, "banner", prepared);
                 onChange(uploaded);
-                toast("Banner uploaded. Click Save to publish it.");
+                toast("Image uploaded. Click Save to publish it.");
               } catch (error) {
                 toast(error instanceof Error ? error.message : "Upload failed.", "error");
               } finally {

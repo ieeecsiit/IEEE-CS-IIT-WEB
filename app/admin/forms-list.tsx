@@ -10,7 +10,7 @@ import { adminInput, Badge, Button, Card, Label, Modal, Spinner, useUi } from ".
 import { UsageWarning } from "./_components/usage-meter";
 
 export function publicFormUrl(slug: string) {
-  return `${typeof window === "undefined" ? "" : window.location.origin}/volunteer?f=${encodeURIComponent(slug)}`;
+  return `${typeof window === "undefined" ? "" : window.location.origin}/forms?f=${encodeURIComponent(slug)}`;
 }
 
 export function FormStatusBadge({ isOpen, acceptingResponses, opensAt }: { isOpen: boolean; acceptingResponses: boolean; opensAt?: string | null }) {
@@ -53,7 +53,7 @@ export function FormsList({ navigate }: { navigate: Navigate }) {
     const ok = await confirm({
       title: opening ? "Open this form?" : "Close this form?",
       message: opening
-        ? `"${form.title}" will start taking responses at ${publicFormUrl(form.slug)} and show on the /volunteer page.`
+        ? `"${form.title}" will start taking responses at ${publicFormUrl(form.slug)}.`
         : `"${form.title}" will stop taking responses. People who have it open will see the closed message when they submit.`,
       confirmLabel: opening ? "Open form" : "Close form",
     });
@@ -247,7 +247,7 @@ function NewFormDialog({ open, forms, onClose, onCreated }: { open: boolean; for
             Link name
           </Label>
           <div className="flex items-center rounded-lg border border-black/15 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25">
-            <span className="pl-3 text-sm text-ink/40">/volunteer?f=</span>
+            <span className="pl-3 text-sm text-ink/40">/forms?f=</span>
             <input
               id="new-slug"
               className="w-full bg-transparent py-2 pr-3 font-mono text-sm outline-none"

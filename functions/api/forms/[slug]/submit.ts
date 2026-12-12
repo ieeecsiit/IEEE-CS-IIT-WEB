@@ -171,7 +171,7 @@ export const onRequestPost = async ({
     if (to) {
       const origin = new URL(request.url).origin;
       const editLink = edit
-        ? `${origin}/volunteer?f=${encodeURIComponent(form.slug)}#edit=${id}.${edit.token}`
+        ? `${origin}/forms?f=${encodeURIComponent(form.slug)}#edit=${id}.${edit.token}`
         : null;
       const names = Object.fromEntries(
         Object.entries(files).map(([fieldId, f]) => [fieldId, f.name]),

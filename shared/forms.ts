@@ -106,7 +106,7 @@ export type FormSettings = {
   uniqueFieldId: string | null;
   /** Shown above the submit button with a required "I agree" checkbox. Empty: no notice. */
   privacyNotice: string;
-  /** Show this form on the /volunteer page (the contact form, for example, is not listed). */
+  /** Show this form in the list of open calls on the /volunteer page (the contact form, for example, is not listed). */
   listed: boolean;
   /** Applicants get a private link to change or withdraw their response while the form is open. */
   allowEdits: boolean;
@@ -122,7 +122,27 @@ export type FormSettings = {
   accentColor: string;
   /** Typeface for the form's text. */
   fontStyle: FontStyle;
+  /** A card on the home page that links to this form while it is open (or opening soon). */
+  homeCard: HomeCard;
 };
+
+export type HomeCard = {
+  enabled: boolean;
+  /** Empty: the form's title. */
+  title: string;
+  /** A line or two under the title. Empty: none. */
+  text: string;
+  /** Empty: "Register now". */
+  buttonLabel: string;
+  /** Image across the card. Empty: the form's banner, if any. */
+  imageUrl: string;
+};
+
+export const DEFAULT_HOME_CARD: HomeCard = { enabled: false, title: "", text: "", buttonLabel: "", imageUrl: "" };
+export const HOME_CARD_LIMITS = { title: 120, text: 400, buttonLabel: 40 };
+
+/** Where a form is filled in. Not under /volunteer: forms are also used for event registrations. */
+export const formPath = (slug: string) => `/forms?f=${encodeURIComponent(slug)}`;
 
 export const FONT_STYLES = ["site", "sans", "serif", "mono"] as const;
 export type FontStyle = (typeof FONT_STYLES)[number];
@@ -171,6 +191,7 @@ export function withDefaults(settings: Partial<FormSettings>): FormSettings {
     accentColor: "",
     fontStyle: "site",
     ...settings,
+    homeCard: { ...DEFAULT_HOME_CARD, ...settings.homeCard },
   };
 }
 
@@ -357,6 +378,17 @@ export function validateAnswers(
 
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
 
+function sanitizeHomeCard(input: unknown): HomeCard {
+  const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  return {
+    enabled: raw.enabled === true,
+    title: str(raw.title, HOME_CARD_LIMITS.title).trim(),
+    text: str(raw.text, HOME_CARD_LIMITS.text).trim(),
+    buttonLabel: str(raw.buttonLabel, HOME_CARD_LIMITS.buttonLabel).trim(),
+    imageUrl: typeof raw.imageUrl === "string" && BANNER_URL.test(raw.imageUrl) ? raw.imageUrl : "",
+  };
+}
+
 /** Cleans a form definition sent by the admin panel. Returns an error message for anything unusable. */
 export function sanitizeDefinition(input: unknown): { form?: FormDefinition; error?: string } {
   if (!input || typeof input !== "object") return { error: "Invalid form." };
@@ -383,6 +415,7 @@ export function sanitizeDefinition(input: unknown): { form?: FormDefinition; err
     bannerUrl: typeof rs.bannerUrl === "string" && BANNER_URL.test(rs.bannerUrl) ? rs.bannerUrl : "",
     accentColor: typeof rs.accentColor === "string" && HEX_COLOR.test(rs.accentColor) ? rs.accentColor.toLowerCase() : "",
     fontStyle: FONT_STYLES.includes(rs.fontStyle as FontStyle) ? (rs.fontStyle as FontStyle) : "site",
+    homeCard: sanitizeHomeCard(rs.homeCard),
   };
   if (!settings.title) return { error: "The form needs a title." };
   if (settings.opensAt && settings.closesAt && settings.opensAt >= settings.closesAt) return { error: "The deadline must be after the opening time." };
@@ -515,6 +548,7 @@ export function blankForm(): FormDefinition {
       bannerUrl: "",
       accentColor: "",
       fontStyle: "site",
+      homeCard: { ...DEFAULT_HOME_CARD },
     },
     sections: [{ id: newId("s_"), title: "", fields: [{ id: newId("f_"), type: "short_text", label: "Full name", required: true }] }],
   };
@@ -581,6 +615,7 @@ For further information, contact:
       bannerUrl: "",
       accentColor: "",
       fontStyle: "site",
+      homeCard: { ...DEFAULT_HOME_CARD },
     },
     sections: [
       {
@@ -667,6 +702,7 @@ export function contactTemplate(): FormDefinition {
       bannerUrl: "",
       accentColor: "",
       fontStyle: "site",
+      homeCard: { ...DEFAULT_HOME_CARD },
     },
     sections: [
       {

@@ -14,7 +14,7 @@ import {
 } from "@/app/_components/forms/form-filler";
 import { formTheme } from "@/app/_components/forms/form-renderer";
 import { RichText } from "@/app/_components/forms/rich-text";
-import type { FormDefinition } from "@/shared/forms";
+import { formPath, type FormDefinition } from "@/shared/forms";
 
 type OpenForm = { slug: string; title: string; closesAt: string | null };
 
@@ -154,19 +154,29 @@ async function fetchState(slugParam: string | null): Promise<State> {
   }
 }
 
-export function VolunteerForm() {
+/**
+ * A form for visitors to fill in. `mode` is the page it's on: /forms (any form, e.g. an event
+ * registration) or /volunteer (the list of open volunteer calls). /volunteer?f=… links from before
+ * forms moved to /forms are sent on there, private edit links included.
+ */
+export function VolunteerForm({ mode = "volunteer" }: { mode?: "volunteer" | "forms" }) {
   const params = useSearchParams();
   const slugParam = params.get("f");
+  const redirecting = mode === "volunteer" && slugParam !== null;
   const [state, setState] = useState<State>({ phase: "loading" });
 
   useEffect(() => {
+    if (redirecting) {
+      window.location.replace(`/forms${window.location.search}${window.location.hash}`);
+      return;
+    }
     let active = true;
     takeEditLink(slugParam);
     void fetchState(slugParam).then((next) => active && setState(next));
     return () => {
       active = false;
     };
-  }, [slugParam]);
+  }, [slugParam, redirecting]);
 
   const reload = (slug: string | null) => {
     setState({ phase: "loading" });
@@ -197,8 +207,12 @@ export function VolunteerForm() {
     case "none":
       return (
         <Notice
-          title="No open calls right now"
-          message="We aren't taking volunteer applications at the moment. Follow us on social media to hear when the next call opens."
+          title={mode === "forms" ? "No open forms right now" : "No open calls right now"}
+          message={
+            mode === "forms"
+              ? "Nothing is open for registration at the moment. Follow us on social media to hear when the next one opens."
+              : "We aren't taking volunteer applications at the moment. Follow us on social media to hear when the next call opens."
+          }
         >
           <Link href="/events" className={primaryButton}>
             See our events
@@ -231,13 +245,15 @@ export function VolunteerForm() {
       return (
         <div className="max-w-3xl">
           <p className="m-0 mb-6 text-xl leading-snug font-light text-ink/70">
-            We have more than one call open. Pick the one you want to apply for:
+            {mode === "forms"
+              ? "More than one form is open. Pick the one you want:"
+              : "We have more than one call open. Pick the one you want to apply for:"}
           </p>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {state.forms.map((form) => (
               <li key={form.slug}>
                 <Link
-                  href={`/volunteer?f=${encodeURIComponent(form.slug)}`}
+                  href={formPath(form.slug)}
                   className="flex items-center justify-between gap-4 rounded-2xl border border-line px-6 py-5 text-xl leading-snug font-normal text-ink transition-colors hover:border-brand"
                 >
                   <span>
@@ -262,6 +278,8 @@ export function VolunteerForm() {
     case "form": {
       const { form, edit } = state;
       const { settings } = form.definition;
+      // On /forms there's no page header, so the form's title is the page's heading.
+      const TitleTag = mode === "forms" ? "h1" : "h2";
       return (
         <div style={formTheme(settings)}>
         {settings.bannerUrl && (
@@ -274,9 +292,9 @@ export function VolunteerForm() {
         )}
         <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-x-[clamp(2rem,6vw,6rem)] gap-y-12 max-md:mx-auto max-md:max-w-[680px] max-md:grid-cols-1">
           <aside className="md:sticky md:top-28">
-            <h2 className="m-0 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-ink">
+            <TitleTag className="m-0 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-ink">
               {settings.title}
-            </h2>
+            </TitleTag>
             {settings.closesAt && (
               <p className="mt-4 mb-0 inline-block rounded-full bg-glow/60 px-4 py-2 text-sm leading-none font-medium text-ink">
                 Closes{" "}
@@ -306,7 +324,7 @@ export function VolunteerForm() {
             key={`${form.slug}:${form.version}:${edit?.id ?? "new"}`}
             form={form}
             edit={edit}
-            submitLabel="Submit application"
+            submitLabel={mode === "forms" ? "Submit" : "Submit application"}
             onDone={(result) => {
               setState({ phase: "done", result, slug: form.slug });
               window.scrollTo({ top: 0, behavior: "smooth" });

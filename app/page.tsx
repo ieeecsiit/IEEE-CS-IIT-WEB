@@ -4,6 +4,7 @@ import { Container, SectionTitle } from "./_components/container";
 import { Counter } from "./_components/counter";
 import { EventGrid } from "./_components/event-grid";
 import { Hero } from "./_components/hero";
+import { HomeCards } from "./_components/home-cards";
 import { Reveal } from "./_components/reveal";
 import { JsonLd } from "./_components/json-ld";
 import { WhoWeAre } from "./_components/who-we-are";
@@ -59,6 +60,8 @@ export default async function HomePage() {
           </dl>
         </Container>
       </section>
+
+      <HomeCards />
 
       <WhoWeAre />
 
